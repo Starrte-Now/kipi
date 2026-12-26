@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
 import { sign } from "../approve.ts";
-import { api } from "../record.ts";
+import { api, letGo } from "../record.ts";
 
 const WORDS = "delete my account";
 /** What the passkey signs, as the Worker names it (apps/worker/src/account-deletion.ts). */
@@ -20,6 +20,17 @@ const send = async () => {
   const asks = typeof body === "object" && body !== null && "needsApproval" in body;
   return { done: res.ok, asks, error: typeof error === "string" ? error : undefined };
 };
+
+/**
+ * The account is gone by now. This signs out of it alone, as the menu does: its copy here goes, its other tabs close,
+ * and another account on this browser keeps its own. If that stumbles, the page still leaves.
+ */
+async function left() {
+  const next = await letGo()
+    .then(() => globalThis.kipiAuth?.leave())
+    .catch(() => undefined);
+  location.replace(next ?? "/sign-in");
+}
 
 /** The one thing in Kipi that can't be undone, so it says what goes and takes both the words and a passkey. */
 export function DeleteAccount() {
@@ -41,9 +52,7 @@ export function DeleteAccount() {
         sent = await send();
       }
       if (!sent.done) return setIssue(sent.error ?? FAILED);
-      for (const { name } of await indexedDB.databases()) if (name) indexedDB.deleteDatabase(name);
-      localStorage.clear();
-      location.replace("/sign-in");
+      await left();
     } catch {
       setIssue(FAILED);
     } finally {

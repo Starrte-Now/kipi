@@ -297,7 +297,7 @@ const approval = (result: NeedsApproval, ctx: Pick<ToolContext, "origin">) => ({
     "Nothing changed: this needs the person's passkey. Give them the link to approve it in Kipi, and once they say they have, send the same call again with this approval_id.",
 });
 
-const accessAt = (origin: string) => `${origin}/account#connection-permissions`;
+const accessAt = (origin: string, { id }: Connection) => `${origin}/access/${id}`;
 
 const CHOOSE =
   "They choose at the link. Until then you can still suggest new notes, add to the inbox and ask questions, and each waits for them.";
@@ -1298,7 +1298,7 @@ const describe = tool(
               access: seesNothing(connection)
                 ? `None yet: the person hasn't chosen what you see. ${CHOOSE}`
                 : "Selected notes only. Manage access on the account page.",
-              ...(ctx.origin !== undefined && { accessLink: accessAt(ctx.origin) }),
+              ...(ctx.origin !== undefined && { accessLink: accessAt(ctx.origin, connection) }),
             }),
           }
         : { level: "person" },
@@ -4118,7 +4118,7 @@ export function callTool(sql: Sql, name: string, args: unknown, ctx: ToolContext
           : ANSWERS.has(name) && call.connection && seesNothing(call.connection) && !ctx.offline
             ? ok({
                 status: "noAccess",
-                ...(ctx.origin !== undefined && { link: accessAt(ctx.origin) }),
+                ...(ctx.origin !== undefined && { link: accessAt(ctx.origin, call.connection) }),
                 message: `You can't see any of this person's notes yet, so this says nothing about what they keep. ${CHOOSE}`,
               })
             : ctx.offline && !OFFLINE_READS.has(name)

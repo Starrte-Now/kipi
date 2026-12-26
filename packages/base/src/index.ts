@@ -48,6 +48,7 @@ export {
   oauthConnection,
   grantHash,
   restrict,
+  openRecord,
   selectNotes,
   setLevel,
   validSelection,

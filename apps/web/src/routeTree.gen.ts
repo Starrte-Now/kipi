@@ -26,6 +26,7 @@ import { Route as SecretsRouteImport } from './routes/secrets'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TodayRouteImport } from './routes/today'
 import { Route as ValuesRouteImport } from './routes/values'
+import { Route as AccessConnectionIdRouteImport } from './routes/access.$connectionId'
 import { Route as ApprovalsIndexRouteImport } from './routes/approvals.index'
 import { Route as ApprovalsApprovalIdRouteImport } from './routes/approvals.$approvalId'
 import { Route as CompaniesNewRouteImport } from './routes/companies.new'
@@ -122,6 +123,11 @@ const ValuesRoute = ValuesRouteImport.update({
   path: '/values',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccessConnectionIdRoute = AccessConnectionIdRouteImport.update({
+  id: '/access/$connectionId',
+  path: '/access/$connectionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApprovalsIndexRoute = ApprovalsIndexRouteImport.update({
   id: '/approvals/',
   path: '/approvals/',
@@ -192,6 +198,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/today': typeof TodayRoute
   '/values': typeof ValuesRoute
+  '/access/$connectionId': typeof AccessConnectionIdRoute
   '/approvals/$approvalId': typeof ApprovalsApprovalIdRoute
   '/companies/new': typeof CompaniesNewRoute
   '/files/$fileId': typeof FilesFileIdRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/today': typeof TodayRoute
   '/values': typeof ValuesRoute
+  '/access/$connectionId': typeof AccessConnectionIdRoute
   '/approvals/$approvalId': typeof ApprovalsApprovalIdRoute
   '/companies/new': typeof CompaniesNewRoute
   '/files/$fileId': typeof FilesFileIdRoute
@@ -251,6 +259,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/today': typeof TodayRoute
   '/values': typeof ValuesRoute
+  '/access/$connectionId': typeof AccessConnectionIdRoute
   '/approvals/$approvalId': typeof ApprovalsApprovalIdRoute
   '/companies/new': typeof CompaniesNewRoute
   '/files/$fileId': typeof FilesFileIdRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/today'
     | '/values'
+    | '/access/$connectionId'
     | '/approvals/$approvalId'
     | '/companies/new'
     | '/files/$fileId'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/today'
     | '/values'
+    | '/access/$connectionId'
     | '/approvals/$approvalId'
     | '/companies/new'
     | '/files/$fileId'
@@ -340,6 +351,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/today'
     | '/values'
+    | '/access/$connectionId'
     | '/approvals/$approvalId'
     | '/companies/new'
     | '/files/$fileId'
@@ -370,6 +382,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   TodayRoute: typeof TodayRoute
   ValuesRoute: typeof ValuesRoute
+  AccessConnectionIdRoute: typeof AccessConnectionIdRoute
   ApprovalsApprovalIdRoute: typeof ApprovalsApprovalIdRoute
   CompaniesNewRoute: typeof CompaniesNewRoute
   FilesFileIdRoute: typeof FilesFileIdRoute
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ValuesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/access/$connectionId': {
+      id: '/access/$connectionId'
+      path: '/access/$connectionId'
+      fullPath: '/access/$connectionId'
+      preLoaderRoute: typeof AccessConnectionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/approvals/': {
       id: '/approvals/'
       path: '/approvals'
@@ -594,6 +614,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   TodayRoute: TodayRoute,
   ValuesRoute: ValuesRoute,
+  AccessConnectionIdRoute: AccessConnectionIdRoute,
   ApprovalsApprovalIdRoute: ApprovalsApprovalIdRoute,
   CompaniesNewRoute: CompaniesNewRoute,
   FilesFileIdRoute: FilesFileIdRoute,

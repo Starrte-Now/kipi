@@ -19,7 +19,8 @@ export default {
         const first = await agent.callInChat("ask", ASK);
         if (first.asks === undefined) throw new Error(`the chat wasn't asked: ${JSON.stringify(first)}`);
         await page.goto(first.asks);
-        await page.getByText("no notes yet").first().waitFor();
+        await page.getByRole("heading", { name: /^What may .* see\?$/ }).waitFor();
+        await page.getByText("It sees nothing until you choose.").waitFor();
         const plain = await said(agent, "ask", ASK);
         if (!plain.includes("noAccess")) throw new Error(`an older client got ${plain.slice(0, 200)}`);
       },
@@ -40,6 +41,20 @@ export default {
         );
         const still = await said(agent, "ask", ASK);
         if (!still.includes("noAccess")) throw new Error("accepting a note let it read the record");
+      },
+    },
+    {
+      name: "one passkey lets it see her work and not her grades, and the same question is answered",
+      run: async (page, { agent }) => {
+        const again = await agent.callInChat("ask", { ...ASK, question: "Where was I a tutor?" });
+        if (again.asks === undefined) throw new Error("the chat wasn't asked");
+        await page.goto(again.asks);
+        await page.getByRole("button", { name: "Allow with your passkey" }).click();
+        await page.getByText("Go back to your chat and continue.", { exact: false }).waitFor();
+        const answer = await said(agent, "ask", { ...ASK, question: "Where was I a tutor?" });
+        if (!answer.includes("Westbridge")) throw new Error(`no answer: ${answer.slice(0, 300)}`);
+        const scores = await said(agent, "query", { type: "TestScore" });
+        if (scores.includes("IELTS")) throw new Error("her scores were shown without her choosing it");
       },
     },
   ],

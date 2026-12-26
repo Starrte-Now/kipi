@@ -410,6 +410,7 @@ describe("no route takes a base id from the request", () => {
     `/api/notes/${VICTIM}/handoff`,
     `/api/notes/${VICTIM}/privacy`,
     `/api/notes/${VICTIM}/reindex`,
+    "/api/connections/claude/access",
     "/api/connections/claude/sensitive",
     "/api/connections/claude/opensFiles",
     "/api/companies",

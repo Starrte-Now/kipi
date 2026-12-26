@@ -54,6 +54,7 @@ interface RequestFields {
   readonly nonce?: unknown;
   readonly noteIds?: unknown;
   readonly on?: unknown;
+  readonly sensitive?: unknown;
   readonly path?: unknown;
   readonly policy?: unknown;
   readonly raw?: unknown;
@@ -316,6 +317,20 @@ export async function serveApi(
     if ("status" in result) return json(result, 409);
     if ("error" in result) return refusal(result);
     return json({ saved: true });
+  }
+  const accessFor = /^\/api\/connections\/([\w-]{1,64})\/access$/.exec(pathname)?.[1];
+  if (accessFor) {
+    if (!post) {
+      const access = await record.accessOf(accessFor);
+      return access ? json(access) : failed(404, "No such connection.");
+    }
+    if (typeof body.sensitive !== "boolean") return failed(400, "Say whether it may see grades.");
+    const signed = await signedFor(body.challenge);
+    if (signed === "refused") return refused();
+    const opened = await record.openRecord(accessFor, body.sensitive, caller, signed);
+    if ("status" in opened && opened.status === "needsApproval")
+      return json({ needsApproval: true, challenge: opened.challenge } satisfies ApiRefusal, 409);
+    return "status" in opened || "error" in opened ? refusal(opened) : json({ saved: true });
   }
   const revoke = /^\/api\/connections\/([\w-]{1,64})\/disconnect$/.exec(pathname)?.[1];
   if (revoke && post) {

@@ -711,6 +711,41 @@ describe("deleting an account", () => {
     expect((await own(priya)).length).toBe(hers);
   });
 
+  it("isn't done by a tab opened for someone else, nor with a passkey added in the last day", async () => {
+    const nadia = await person("leaving-4");
+    const kept = (await nadia.upload("/api/files", "cv.txt", "Still here")).status;
+    expect(kept).toBe(200);
+    const theirs = await mf.dispatchFetch(`${SITE}${PATH}`, {
+      method: "POST",
+      headers: {
+        cookie: nadia.cookie,
+        origin: SITE,
+        "content-type": "application/json",
+        "x-kipi-user": "someone-before",
+      },
+      body: JSON.stringify({ confirm }),
+    });
+    expect(theirs.status).toBe(403);
+
+    await db.query(
+      `update "bases" set "createdAt" = now() - interval '9 days' where "ownerId" like '%leaving-4%'`,
+    );
+    const passkey = (age: string) =>
+      db.query(
+        `insert into "approval_passkeys" ("credentialId", "userId", "publicKey", "createdAt")
+         select 'new-' || "id", "ownerId", '', now() - interval '${age}' from "bases" where "ownerId" like '%leaving-4%'
+         on conflict ("credentialId") do update set "createdAt" = excluded."createdAt"`,
+      );
+    await passkey("1 minute");
+    await nadia.call("/dev/passkey", { action: "delete-account" }).catch(() => undefined);
+    const early = await nadia.call(PATH, { confirm });
+    expect([early.status, String(early.body["error"])]).toEqual([409, expect.stringContaining("last day")]);
+    expect((await own(nadia)).length).toBeGreaterThan(0);
+
+    await passkey("2 days");
+    expect((await nadia.call(PATH, { confirm })).status).toBe(200);
+  });
+
   it("waits while they're in a company, so none is left without them by accident", async () => {
     const priya = await person("leaving-2");
     await start(priya, "Acme Robotics");

@@ -25,7 +25,7 @@ import { companiesOf, tell } from "./companies.ts";
 import { isCompanyRoute, routeCompanies } from "./company-routes.ts";
 import { baseOf, findBase, ownerOf } from "./registry.ts";
 import { sweepSamples } from "./samples.ts";
-import { routeSite } from "./site.ts";
+import { routeSite, refuseSwitched } from "./site.ts";
 import type { Session } from "./site.ts";
 import { sweepUsage, usageIn } from "./usage.ts";
 import { isUsercontent } from "./usercontent.ts";
@@ -325,6 +325,8 @@ const serveDeletion = (request: Request, env: Env, ctx: Background): Promise<Res
     if (!person) return Response.json({ error: "Sign in first." }, { status: 401 });
     if (request.headers.get("origin") !== new URL(request.url).origin)
       return Response.json({ error: "This came from another site." }, { status: 403 });
+    const switched = refuseSwitched(request, person.userId);
+    if (switched) return switched;
     const { deleteAccount, DELETE_ACCOUNT } = await import("./account-deletion.ts");
     const sent: unknown = await request.json().catch(() => undefined);
     const confirm = typeof sent === "object" && sent !== null && "confirm" in sent ? sent.confirm : undefined;

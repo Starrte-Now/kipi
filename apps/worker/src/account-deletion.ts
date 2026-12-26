@@ -74,6 +74,21 @@ export async function deleteAccount(
     };
   const held = await record.heldOpen();
   if (held !== undefined) return { status: 409, body: { error: held } };
+  // Someone in another person's session could add a passkey of their own and approve with it. Kipi emails the person
+  // when one is added, and this gives them a day to act on it. An account that's newer than that has nobody to warn.
+  const { rows: added } = await db.query(
+    `select 1 from "approval_passkeys" p join "bases" b on b."ownerId" = p."userId"
+     where p."userId" = $1 and p."createdAt" > now() - interval '1 day' and b."createdAt" < now() - interval '1 day'
+     limit 1`,
+    [leaving.userId],
+  );
+  if (added.length > 0)
+    return {
+      status: 409,
+      body: {
+        error: "A passkey was added in the last day. To keep you safe, deleting waits a day after that.",
+      },
+    };
   if (!(await signed())) return { status: 409, body: { needsApproval: true } };
   await db.query(`update "bases" set "deletedAt" = now() where "id" = $1 and "ownerId" = $2`, [
     leaving.baseId,

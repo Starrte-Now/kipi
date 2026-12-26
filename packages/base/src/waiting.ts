@@ -37,6 +37,14 @@ export type Queued = typeof QueuedAnswer.infer;
 const HeldInCompany = type({ company: "string", answer: HeldAnswer });
 const QueuedInCompany = type({ company: "string", answer: QueuedAnswer });
 
+const ShutAnswer = type({ status: "'noAccess'", link: "string" });
+
+/** Where the person chooses what an agent sees, from an answer that says they haven't yet. */
+export function shutIn(answer: Answer): string | undefined {
+  const shut = answer.ok ? ShutAnswer(answer.value) : undefined;
+  return shut === undefined || shut instanceof type.errors ? undefined : shut.link;
+}
+
 /** What the person puts in a question's form. */
 export const Given = type({
   "value?": "string | number",

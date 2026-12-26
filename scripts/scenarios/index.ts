@@ -9,6 +9,7 @@ import diary from "./diary.ts";
 import disconnectApp from "./disconnect-app.ts";
 import editNote from "./edit-note.ts";
 import filesHome from "./files-home.ts";
+import firstConnection from "./first-connection.ts";
 import keyboard from "./keyboard.ts";
 import loosenNote from "./loosen-note.ts";
 import manyFiles from "./many-files.ts";
@@ -34,6 +35,7 @@ export const SCENARIOS = {
   "project-proposal": projectProposal,
   company,
   "connect-agent": connectAgent,
+  "first-connection": firstConnection,
   diary,
   "disconnect-app": disconnectApp,
   "edit-note": editNote,

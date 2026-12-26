@@ -152,6 +152,7 @@ export async function mcpToken(
     sensitive?: boolean | undefined;
     hold?: string | undefined;
     companies?: boolean | undefined;
+    notes?: "none" | undefined;
   } = {},
   send: Send = fetch,
 ) {
@@ -161,6 +162,7 @@ export async function mcpToken(
     ...(grants.sensitive && { sensitive: "1" }),
     ...(grants.hold && { hold: grants.hold }),
     ...(grants.companies && { companies: "1" }),
+    ...(grants.notes && { notes: grants.notes }),
   });
   const res = await send(`${origin}/dev/token?${String(query)}`, {
     method: "POST",

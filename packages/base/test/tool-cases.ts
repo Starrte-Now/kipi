@@ -2219,6 +2219,48 @@ export const toolCases: Record<string, Case> = {
       equal(filling(another)?.fill_with, "OpenCode Browse");
     },
 
+  "a newly connected agent sees nothing and is told so, but can suggest, fill the inbox and ask from the start":
+    (sql, fixtures) => {
+      const n = record(sql, fixtures);
+      const nothing = { notes: [], folders: [], types: [] };
+      const fresh = (level: "propose" | "write") => ({
+        ...as({ ...connection(sql, { level, holdDays: 0 }), selection: nothing }),
+        origin: "https://kipi.test",
+      });
+      const agent = fresh("propose");
+      for (const [tool, args] of [
+        ["ask", { mode: "context", question: "What have I worked on?" }],
+        ["draft", { kind: "form", page: "Full name" }],
+        ["search", { text: "Acme" }],
+      ] as const) {
+        const shut = call(sql, agent, tool, args);
+        same(
+          [shut["status"], "link" in shut && shut.link],
+          ["noAccess", "https://kipi.test/account#connection-permissions"],
+        );
+      }
+      const role = {
+        type: "Role",
+        fields: { title: "Tutor at Westbridge", org: "Westbridge", start: "2026-01" },
+      };
+      equal(call(sql, agent, "create", role)["status"], "proposed");
+      // Even one set to Edit only suggests what it couldn't read back.
+      const held = call(sql, fresh("write"), "create", {
+        ...role,
+        fields: { ...role.fields, title: "Another" },
+      });
+      same([held["status"], held["autoApplyAt"]], ["proposed", null]);
+      equal(call(sql, agent, "add", { text: "Taught compilers." })["status"], "applied");
+      equal(call(sql, agent, "request_info", { question: "When did it end?" })["status"], "queued");
+      // It can't learn what's there: a taken path isn't refused, and a note it can't see isn't named.
+      const taken = call(sql, agent, "create", { ...role, path: PATHS.role, duplicate_ok: true });
+      equal(taken["status"], "proposed");
+      ok(taken["path"] !== PATHS.role);
+      match(refused(sql, agent, "request_info", { question: "x", note: n.role }), /No note with id/);
+      equal(call(sql, agent, "query", {})["rows"]?.length, 0);
+      equal(call(sql, agent, "update", { id: n.role, rev: 1, set: { end: "2026" } })["status"], "invalid");
+    },
+
   "what an agent proposed comes with one link to where the person accepts it": (sql, fixtures) => {
     const n = record(sql, fixtures);
     const floor = as(connection(sql, { level: "propose", sensitive: true }));

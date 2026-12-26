@@ -1,6 +1,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 
+import { openedInChat } from "./access-in-chat.ts";
 import { answeredInChat } from "./answer-in-chat.ts";
 import { approvedInChat } from "./approve-in-chat.ts";
 import { runs } from "./chat.ts";
@@ -45,7 +46,12 @@ function toolServer(
       let answer: Answer;
       try {
         const made = { name, args, ctx, unattended };
-        const outcome = await (runs(made, "request_info") ? answeredInChat : approvedInChat)(made, call);
+        const inChat = runs(made, "request_info")
+          ? answeredInChat
+          : READS.has(name)
+            ? openedInChat
+            : approvedInChat;
+        const outcome = await inChat(made, call);
         if ("tell" in outcome) return outcome.tell;
         answer = outcome.answer;
       } catch (error) {

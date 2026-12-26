@@ -5,6 +5,7 @@ import agentLevel from "./agent-level.ts";
 import agentProposal, { firstProject, projectProposal } from "./agent-proposal.ts";
 import company from "./company.ts";
 import connectAgent from "./connect-agent.ts";
+import deleteAccount from "./delete-account.ts";
 import diary from "./diary.ts";
 import disconnectApp from "./disconnect-app.ts";
 import editNote from "./edit-note.ts";
@@ -35,6 +36,7 @@ export const SCENARIOS = {
   "project-proposal": projectProposal,
   company,
   "connect-agent": connectAgent,
+  "delete-account": deleteAccount,
   "first-connection": firstConnection,
   diary,
   "disconnect-app": disconnectApp,

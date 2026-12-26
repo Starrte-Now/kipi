@@ -1,6 +1,8 @@
 export interface Program {
   readonly id: string;
   readonly title: string;
+  /** Its public page's heading. */
+  readonly heading: string;
   readonly kind: "university" | "scholarship";
   /** The day it closes, as an application keeps it. */
   readonly deadline: string;
@@ -25,6 +27,7 @@ export const PROGRAMS: ReadonlyArray<Program> = [
   {
     id: "turkiye-masters",
     title: "Türkiye Scholarships, master's",
+    heading: "What Türkiye Scholarships asks of master's applicants",
     kind: "scholarship",
     deadline: "2027-02-20",
     closes: "20 February",

@@ -3,6 +3,8 @@ import type { Signature } from "@kipi/base";
 import type { Db } from "./registry.ts";
 
 export const DELETE_ACCOUNT = "delete-account";
+/** How long they've had the passkey that approves it. `approvalOf` holds to it; the check below says why in words. */
+export const PASSKEY_HELD_MS = 24 * 60 * 60_000;
 /** Typed by the person, so a stray press can't do it. */
 const CONFIRM = "delete my account";
 

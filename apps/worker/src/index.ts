@@ -290,10 +290,10 @@ const siteSession =
           const { sessionChecked } = await import("./auth/approval-passkeys.ts");
           return withDb(env, ctx, (db) => sessionChecked(db, person.who, Date.now()));
         },
-        approval: async (action) => {
+        approval: async (action, heldFor) => {
           const { approvalOf } = await import("./auth/approval-passkeys.ts");
           const bound = { baseId: person.baseId, action };
-          return withDb(env, ctx, (db) => approvalOf(db, person.who, bound, Date.now()));
+          return withDb(env, ctx, (db) => approvalOf(db, person.who, bound, Date.now(), heldFor));
         },
         // Its own connection too, and only for the routes that ask.
         usage: usageIn({
@@ -327,7 +327,7 @@ const serveDeletion = (request: Request, env: Env, ctx: Background): Promise<Res
       return Response.json({ error: "This came from another site." }, { status: 403 });
     const switched = refuseSwitched(request, person.userId);
     if (switched) return switched;
-    const { deleteAccount, DELETE_ACCOUNT } = await import("./account-deletion.ts");
+    const { deleteAccount, DELETE_ACCOUNT, PASSKEY_HELD_MS } = await import("./account-deletion.ts");
     const sent: unknown = await request.json().catch(() => undefined);
     const confirm = typeof sent === "object" && sent !== null && "confirm" in sent ? sent.confirm : undefined;
     const identity = await identityOf(env);
@@ -335,7 +335,7 @@ const serveDeletion = (request: Request, env: Env, ctx: Background): Promise<Res
       { db: pool, record: baseStub(env, person.baseId), removeSignIn: (id) => identity.remove(id) },
       { userId: person.userId, baseId: person.baseId },
       confirm,
-      () => person.approval(DELETE_ACCOUNT),
+      () => person.approval(DELETE_ACCOUNT, PASSKEY_HELD_MS),
     );
     return Response.json(body, { status, headers: { "cache-control": "no-store" } });
   });

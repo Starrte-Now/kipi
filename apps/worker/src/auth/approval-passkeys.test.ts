@@ -297,6 +297,28 @@ describe("approving one change", () => {
     expect(await approval(NADIA, NOW)).toBeDefined();
   });
 
+  it("for what can't be undone, takes no approval from a passkey they've just added, unless the account is new too", async () => {
+    const zoe: Asker = { userId: "user_zoe", sessionId: "sess_zoe" };
+    const bound = { baseId: "base_zoe", action: "delete-account" };
+    const day = 24 * HOUR;
+    const aged = (what: "bases" | "approval_passkeys", by: "ownerId" | "userId", at: number) =>
+      db.query(`update "${what}" set "createdAt" = $1 where "${by}" = $2`, [new Date(at), zoe.userId]);
+    await db.query(`insert into "bases" ("id", "ownerId") values ($1, $2)`, [bound.baseId, zoe.userId]);
+    await aged("bases", "ownerId", NOW - 9 * day);
+    const { device } = await add(zoe);
+    await aged("approval_passkeys", "userId", NOW - HOUR);
+    expect(await signFor(zoe, device, bound)).toEqual({ checked: true });
+    expect(await approvalOf(db, zoe, bound, NOW, day)).toBeUndefined();
+    // The refusal used nothing up: the same approval counts once the passkey has been there long enough.
+    await aged("approval_passkeys", "userId", NOW - 2 * day);
+    expect(await approvalOf(db, zoe, bound, NOW, day)).toBeDefined();
+
+    await aged("bases", "ownerId", NOW - HOUR);
+    await aged("approval_passkeys", "userId", NOW - HOUR);
+    expect(await signFor(zoe, device, bound)).toEqual({ checked: true });
+    expect(await approvalOf(db, zoe, bound, NOW, day)).toBeDefined();
+  });
+
   it("approves exactly the change the passkey signed for, on that record, from that session, once", async () => {
     const phone = await maturePhone();
     expect(await signFor(NADIA, phone)).toEqual({ checked: true });

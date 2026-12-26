@@ -154,6 +154,8 @@ export async function approvalOf(
   asker: Asker,
   bound: Bound,
   now: number,
+  /** For what can't be undone: only a passkey they've had this long counts. A newer account's own passkeys do too. */
+  heldFor = 0,
 ): Promise<Signature | undefined> {
   const { rows: taken } = await db.query<{ checkedAt: Date; checkedWith: string }>(
     `delete from "passkey_approvals" a
@@ -161,6 +163,9 @@ export async function approvalOf(
        and (($6 and a."checkedWith" = '${DEV_CHECK}') or exists (
          select 1 from "approval_passkeys" used
          where used."credentialId" = a."checkedWith" and used."userId" = a."userId"
+           and ($7::timestamptz is null or used."createdAt" <= $7 or exists (
+             select 1 from "bases" b where b."ownerId" = a."userId" and b."createdAt" > $7
+           ))
        ))
      returning a."checkedAt", a."checkedWith"`,
     [
@@ -170,6 +175,7 @@ export async function approvalOf(
       bound.action,
       new Date(now - APPROVE_MS),
       isDevUser(asker.userId),
+      heldFor > 0 ? new Date(now - heldFor) : null,
     ],
   );
   const [row] = taken.toSorted((a, b) => new Date(b.checkedAt).getTime() - new Date(a.checkedAt).getTime());

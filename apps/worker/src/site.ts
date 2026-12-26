@@ -18,7 +18,7 @@ export type Session = () => Promise<
       readonly userId: string;
       readonly baseId: string;
       checked(): Promise<Checked>;
-      approval(action: string): Promise<Signature | undefined>;
+      approval(action: string, heldFor?: number): Promise<Signature | undefined>;
       /** Where "Help improve Kipi" events are kept (usage.ts). */
       readonly usage: Usage;
       /** Who the record takes this for: the person, unless it is a company's. */

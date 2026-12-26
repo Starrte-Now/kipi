@@ -297,6 +297,18 @@ const approval = (result: NeedsApproval, ctx: Pick<ToolContext, "origin">) => ({
     "Nothing changed: this needs the person's passkey. Give them the link to approve it in Kipi, and once they say they have, send the same call again with this approval_id.",
 });
 
+const accessAt = (origin: string) => `${origin}/account#connection-permissions`;
+
+const CHOOSE =
+  "They choose at the link. Until then you can still suggest new notes, add to the inbox and ask questions, and each waits for them.";
+
+/** A new agent's own start: the person hasn't said what it may see. */
+const seesNothing = ({ selection }: Connection) =>
+  selection !== undefined && selection.notes.length + selection.folders.length + selection.types.length === 0;
+
+/** Tools that answer from the record. With nothing to see, an empty answer would read as an empty record. */
+const ANSWERS: ReadonlySet<string> = new Set(["ask", "draft", "search"]);
+
 /** Where the person accepts what waits: Needs you, or a company's own page, which lists it there. */
 const waitsAt = (origin: string) => (new URL(origin).pathname === "/" ? `${origin}/today` : origin);
 
@@ -1283,7 +1295,10 @@ const describe = tool(
                 "The person lets you add their finished documents from this computer without asking each time: kipi add <file>, then say so. Never source code, credentials, or a client's or anyone else's papers.",
             }),
             ...(connection.selection && {
-              access: "Selected notes only. Manage access on the account page.",
+              access: seesNothing(connection)
+                ? `None yet: the person hasn't chosen what you see. ${CHOOSE}`
+                : "Selected notes only. Manage access on the account page.",
+              ...(ctx.origin !== undefined && { accessLink: accessAt(ctx.origin) }),
             }),
           }
         : { level: "person" },
@@ -1607,7 +1622,7 @@ const add = tool(
     const result = mutate(
       sql,
       { op: "create", path, raw, class: args.sensitive ? "sensitive" : "normal" },
-      { actor: ctx.actor, now: ctx.now, reader: principal(ctx) },
+      { actor: ctx.actor, now: ctx.now, reader: principal(ctx), suggests: true },
     );
     return ok({ ...outcome(result, ctx), ...(result.status === "applied" && { path }) });
   },
@@ -1714,10 +1729,14 @@ const create = tool(
     const title = typeof fields["title"] === "string" ? fields["title"] : undefined;
     const spec = typesOf(sql, principal(ctx))[args.type];
     const reader = principal(ctx);
+    // A path of the agent's own could be one that's taken, which would tell it of a note it may not see.
+    const unseen = (at: string) =>
+      reader.selection !== undefined &&
+      !project({ id, path: at, type: args.type, class: args.sensitive ? "sensitive" : "normal" }, reader);
     let path: string;
     try {
-      if (args.path !== undefined) path = normalizePath(args.path);
-      else if (args.type === "Me") path = "me.md";
+      if (args.path !== undefined && !unseen(normalizePath(args.path))) path = normalizePath(args.path);
+      else if (args.type === "Me" && !unseen("me.md")) path = "me.md";
       else {
         const base = `${spec?.folder ?? slug(args.type)}/${slug(title ?? "") || id.toLowerCase()}`;
         path =
@@ -1729,11 +1748,7 @@ const create = tool(
       if (error instanceof PathError) return fail(error.message);
       throw error;
     }
-    if (
-      reader.selection &&
-      !project({ id, path, type: args.type, class: args.sensitive ? "sensitive" : "normal" }, reader)
-    )
-      return fail("This change is outside the connection’s selection.");
+    const suggests = unseen(path);
     const linked = linkOps(sql, ctx, { path, type: args.type, data: {} }, args.link ?? {});
     if ("error" in linked) return fail(linked.error);
     if (title !== undefined && !args.duplicate_ok) {
@@ -1775,6 +1790,7 @@ const create = tool(
     const run = () =>
       mutate(sql, mutation, {
         ...ctx,
+        ...(suggests && { suggests }),
         ...(args.approval_id !== undefined && { approvalId: args.approval_id }),
       });
     if (args.dry_run)
@@ -2365,7 +2381,7 @@ const requestInfo = tool(
         raw,
         class: args.sensitive || note?.class === "sensitive" ? "sensitive" : "normal",
       },
-      { actor: ctx.actor, now: ctx.now, reader: principal(ctx) },
+      { actor: ctx.actor, now: ctx.now, reader: principal(ctx), suggests: true },
     );
     if (result.status !== "applied") return ok(outcome(result, ctx));
     const now = questionRows(sql, ctx);
@@ -4099,13 +4115,19 @@ export function callTool(sql: Sql, name: string, args: unknown, ctx: ToolContext
         ? fail("This operation needs access beyond the selected notes.")
         : !isTool(name)
           ? fail(`No tool named ${name}.`)
-          : ctx.offline && !OFFLINE_READS.has(name)
-            ? fail(
-                READS.has(name) || name === "company"
-                  ? `Your Kipi record can't be reached, and ${name} needs it: offline, this laptop's copy answers ask, describe, query, get and search. Try again once the record is back online.`
-                  : `Your Kipi record can't be reached, so ${name} changed nothing and nothing was queued. Offline, this laptop's copy answers ask, describe, query, get and search; try again once the record is back online.`,
-              )
-            : TOOLS[name].call(sql, args, call);
+          : ANSWERS.has(name) && call.connection && seesNothing(call.connection) && !ctx.offline
+            ? ok({
+                status: "noAccess",
+                ...(ctx.origin !== undefined && { link: accessAt(ctx.origin) }),
+                message: `You can't see any of this person's notes yet, so this says nothing about what they keep. ${CHOOSE}`,
+              })
+            : ctx.offline && !OFFLINE_READS.has(name)
+              ? fail(
+                  READS.has(name) || name === "company"
+                    ? `Your Kipi record can't be reached, and ${name} needs it: offline, this laptop's copy answers ask, describe, query, get and search. Try again once the record is back online.`
+                    : `Your Kipi record can't be reached, so ${name} changed nothing and nothing was queued. Offline, this laptop's copy answers ask, describe, query, get and search; try again once the record is back online.`,
+                )
+              : TOOLS[name].call(sql, args, call);
     // Agents rarely think to say what went wrong, so the second failure in a row asks.
     const answer =
       !answered.ok && !ctx.offline && name !== "report" && stuck(sql, ctx.actor, name, ctx.now)

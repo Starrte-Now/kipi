@@ -43,7 +43,7 @@ Then set the client's MCP server command to `kipi` with the arguments `mcp serve
 Every new agent starts at the floor:
 
 - **Proposes changes**: Each change to your notes waits for you in **Needs you**. Inbox items it adds and questions it asks appear at once.
-- **Sees no notes**: A new remote agent sees nothing until you choose notes for it in **Account**. A laptop sees the notes you chose when you ran `kipi login`, and an agent using `kipi mcp serve` on that laptop shares them.
+- **Sees no notes**: A new remote agent sees nothing until you choose notes for it in **Account**. Ask it something and, in a chat that can open links, it shows you where to choose. It can suggest notes, fill your inbox and ask you questions from the start, and still can't read them back. A laptop sees the notes you chose when you ran `kipi login`, and an agent using `kipi mcp serve` on that laptop shares them.
 - **No sensitive notes**: Sensitive notes (grades, IDs, health, money, family) stay hidden until you allow them with your passkey.
 - **Needs your passkey**: For anything on the approval list ([Privacy and approvals](./privacy.md#what-needs-your-passkey)). No agent can approve. In a chat that can open links, such as Claude's web, desktop and phone apps and Claude Code, Kipi asks right there: open the link, approve, then continue, and the agent goes on by itself. Anywhere else the agent gives you the link, and you tell it once you've approved.
 
@@ -115,7 +115,7 @@ Under **Settings → AI access**, the time beside the agent opens its last 50 ca
 
 ## Troubleshooting
 
-- **The agent sees nothing**: A new agent has an empty selection. Choose notes for it in **Account**.
+- **The agent says it can't see anything yet**: Choose notes for it in **Account**.
 - **The agent can't find grades or scores**: They are sensitive. In **Account**, change **hidden** to **Shown** for that agent.
 - **A cloud agent can't reach your site**: Cloud agents can't reach `localhost`. Use your deployed Kipi address.
 - **Your client can't sign in**: It may not support a client metadata URL. Use the [local stdio server](#local-stdio-server).

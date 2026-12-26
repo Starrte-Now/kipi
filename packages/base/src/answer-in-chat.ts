@@ -110,7 +110,7 @@ export async function answeredInChat(call: ChatCall, run: Run) {
       ? form(question)
       : inputRequired.elicitUrl({
           url: question.link,
-          message: `${question.text} It's private, so answer it in Kipi, then continue here.`,
+          message: `${question.text} Answer it in Kipi, where only you see it, then continue here.`,
         });
     return { tell: inputRequired({ inputRequests: { [KEY]: request } }) };
   }

@@ -228,7 +228,8 @@ export const connectionCases: Record<string, Case> = {
       { type: "TestScore", fields: { title: "Example" }, dry_run: true },
       via(empty.connection),
     );
-    ok(!refusal.ok && !refusal.error.includes("overall"), JSON.stringify(refusal));
+    // TestScore is Kipi's own type, so what it lacks can be said. Nothing of the person's record is.
+    match(JSON.stringify(refusal), /"status":"invalid".*overall/);
     const none = changesSince(sql, null, principalOf(empty.connection));
     ok(none.type === "snapshot");
     same(none.notes, []);

@@ -14,6 +14,8 @@ export interface Grants {
   readonly sensitive?: boolean;
   readonly hold?: string;
   readonly companies?: boolean;
+  /** Starts as a real new AI does, with nothing chosen for it. Without it a scripted one sees every normal note. */
+  readonly notes?: "none";
 }
 
 export interface Step {

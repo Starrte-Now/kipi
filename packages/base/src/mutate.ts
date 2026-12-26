@@ -77,6 +77,8 @@ export interface Context extends Grant {
   readonly connection?: Connection;
   readonly reader?: Principal;
   readonly readOnly?: boolean;
+  /** A new note its writer may not read back. An agent's waits for the person, whatever its level. */
+  readonly suggests?: boolean;
 }
 
 export interface Forbidden {
@@ -289,10 +291,11 @@ function judged<T extends { readonly status: string }>(
           (scope !== "change" ||
             effects.some(
               ({ before, after }) =>
-                (before && (before.class !== after.class || !project(before, reader))) ||
-                !project(after, reader) ||
-                (before && attachmentPath(before)) !== attachmentPath(after) ||
-                (attachmentPath(after) && before?.type !== after.type),
+                !(ctx.suggests && !before && !attachmentPath(after)) &&
+                ((before && (before.class !== after.class || !project(before, reader))) ||
+                  !project(after, reader) ||
+                  (before && attachmentPath(before)) !== attachmentPath(after) ||
+                  (attachmentPath(after) && before?.type !== after.type)),
             ))
         )
           throw new Held({
@@ -382,6 +385,7 @@ function judged<T extends { readonly status: string }>(
         }
         if (
           connection.level === "propose" ||
+          ctx.suggests ||
           effects.some((effect) => forOwner(sql, effect) || loosensRules(effect))
         )
           throw new Held({ autoApplyAt: null, effects });
@@ -977,13 +981,18 @@ function applyOne(
     }
     const reader = ctx.reader ?? principalOf(ctx.connection);
     const data = check(sql, mutation.raw, undefined, mutation.existingUpload ? null : undefined);
-    if (Array.isArray(data))
-      return reader.selection
-        ? invalid("note", "Cannot create this note.")
-        : { status: "invalid", issues: data };
+    if (Array.isArray(data)) {
+      if (!reader.selection) return { status: "invalid", issues: data };
+      // Kipi's own types are no secret. The person's may be, so an agent that sees only some notes isn't told of them.
+      const known = ctx.suggests ? check(sql, mutation.raw, undefined, null) : undefined;
+      return Array.isArray(known)
+        ? { status: "invalid", issues: known }
+        : invalid("note", "Cannot create this note.");
+    }
     const id = str(data["id"]) ?? "";
     if (
       reader.selection &&
+      !ctx.suggests &&
       !project({ id, path, class: mutation.class, type: str(data["type"]) ?? null }, reader)
     )
       return invalid("note", "This change is outside the connection’s selection.");

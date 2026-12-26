@@ -300,6 +300,24 @@ it("approves a change in a company inside the call it was made in", async () => 
   expect(sent.at(-1)).toEqual({ ...CHANGE, approval_id: "a1" });
 });
 
+it("shows a new agent's person where to choose what it sees, once, then answers", async () => {
+  const link = "https://kipi.test/account#connection-permissions";
+  let open = false;
+  const tool: Tool = async () => ({
+    ok: true,
+    value: open ? { notes: ["Acme"] } : { status: "noAccess", link, message: "Nothing yet." },
+  });
+  const call = { name: "ask", args: { mode: "context", question: "What have I worked on?" } };
+  const asked = await modern(tool, LINKS, {}, call);
+  expect(asked.inputRequests?.["access"]?.params.url).toBe(link);
+  const again = { inputResponses: { access: { action: "accept" } } };
+  const early = await modern(tool, LINKS, again, call);
+  expect(early.inputRequests).toBeUndefined();
+  expect(early.content?.[0]?.text).toContain("Nothing yet.");
+  open = true;
+  expect((await modern(tool, LINKS, again, call)).content?.[0]?.text).toContain("Acme");
+});
+
 it.each([
   ["a client that can't open links", { elicitation: {} }, {}],
   ["a client that can't ask at all", {}, {}],

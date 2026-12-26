@@ -5,7 +5,7 @@ import { jwtVerify, SignJWT } from "jose";
 import { ACTION_LENGTH, devUserId } from "./auth/identity.ts";
 import type { Who } from "./auth/identity.ts";
 import { landing } from "./auth/pages.ts";
-import { DEV_CLIENT } from "./mcp/resource.ts";
+import { DEV_CLIENT, NEW_AGENT_SELECTION } from "./mcp/resource.ts";
 
 export const FIXTURE_STUDENT = { email: "nadia.karim@example.edu", name: "Nadia Karim" };
 
@@ -60,6 +60,7 @@ async function grant(record: DevRecord, query: URLSearchParams): Promise<Grants 
     sensitive: query.get("sensitive") === "1" || connection.sensitive,
     holdDays: hold === null ? connection.holdDays : Number(hold),
     ...(query.get("companies") === "1" && { companies: true }),
+    ...(query.get("notes") === "none" && { selection: NEW_AGENT_SELECTION }),
   };
   const granted = await record.grant(plan, {
     challenge: grantHash(plan),
@@ -292,7 +293,7 @@ export async function serveDev(
 
   if (route.handler === "mint") {
     let connection: Grants | undefined;
-    if (["level", "sensitive", "hold", "companies"].some((name) => url.searchParams.has(name))) {
+    if (["level", "sensitive", "hold", "companies", "notes"].some((name) => url.searchParams.has(name))) {
       const record = await recordOf(userId);
       if (!record) return Response.json({ error: "this account's record was deleted" }, { status: 410 });
       const granted = await grant(record, url.searchParams);

@@ -43,8 +43,8 @@ function responseTo(id: number, contentType: string | null, text: string) {
 }
 
 const Asking = S.Struct({
-  requestState: S.String,
-  inputRequests: S.Struct({ approve: S.Struct({ params: S.Struct({ url: S.String }) }) }),
+  requestState: S.optionalKey(S.String),
+  inputRequests: S.Record(S.String, S.Struct({ params: S.Struct({ url: S.String }) })),
 });
 
 const Skills = S.Struct({ skills: S.Array(S.Struct({ uri: S.String })) });
@@ -146,7 +146,9 @@ export function scriptedAgent(origin: string, devToken: string, as: string, gran
     async callInChat(name, args, again) {
       const result = await newest("tools/call", { name, arguments: args, ...again }, name);
       if (!S.is(Asking)(result)) return { answer: answerOf(result) };
-      return { asks: result.inputRequests.approve.params.url, state: result.requestState };
+      const [asked] = Object.values(result.inputRequests);
+      if (!asked) throw new Error("/mcp asked for nothing");
+      return { asks: asked.params.url, state: result.requestState ?? "" };
     },
     async skill() {
       const [listed] = S.decodeUnknownSync(Skills)(await newest("skills/list", {})).skills;

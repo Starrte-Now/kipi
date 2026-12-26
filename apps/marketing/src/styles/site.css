@@ -1016,3 +1016,14 @@ html:not(.js) .caps li {
     transition-delay: 0s !important;
   }
 }
+
+/* A headline that says something, so it's longer than two words and set smaller. */
+.hero h1.said {
+  font-size: clamp(38px, 7vw, 104px);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.hero h1.said .l,
+.hero h1.said .l > span {
+  white-space: normal;
+}

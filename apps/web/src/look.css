@@ -6240,3 +6240,44 @@ button.later:not(.switch, .primary, .ghost, .image) {
   background: none;
   color: var(--danger, #f0524f);
 }
+
+.programs {
+  width: 100%;
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+.programs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4rem;
+  border-top: 1px solid var(--border);
+}
+.programs small {
+  display: block;
+  color: var(--fg-muted);
+}
+.requirements progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin: 0 0 18px;
+  border: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--bg-hover);
+}
+.requirements progress::-webkit-progress-bar {
+  background: var(--bg-hover);
+}
+.requirements progress::-webkit-progress-value {
+  background: var(--amber);
+}
+.requirements progress::-moz-progress-bar {
+  background: var(--amber);
+}

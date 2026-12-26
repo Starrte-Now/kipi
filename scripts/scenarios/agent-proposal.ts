@@ -192,7 +192,7 @@ export const firstProject = {
     {
       name: "describe connects and a proposed project can be rejected and corrected",
       run: async (page, { agent }) => {
-        await page.getByRole("heading", { level: 1, name: "Keep what every form asks for." }).waitFor();
+        await page.getByRole("heading", { level: 1, name: "What are you applying for?" }).waitFor();
         const createProject = () =>
           agent.call("create", { type: "Project", fields: { title: "BusKoi", summary } });
         ok((await agent.call("describe", {})).ok);

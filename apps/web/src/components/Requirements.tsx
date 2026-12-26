@@ -34,6 +34,7 @@ export function Requirements({
   const byId = new Map(notes.map((note) => [note.id, note]));
   const judged = requirementsOf(application, notes, now);
   const met = judged.filter((r) => r.status === "met").length;
+  const files = [application.data["packet"] ?? []].flat().length;
   const { deadline } = application.data;
   const left = typeof deadline === "string" ? timeLeft(deadline, now) : undefined;
   if (items.length === 0 && left === undefined) return null;
@@ -50,14 +51,17 @@ export function Requirements({
   return (
     <section className="requirements" aria-label="Requirements">
       <h2>
-        {left && <strong>{left}</strong>}
         {items.length > 0 && (
-          <span>
+          <strong>
             {/* Before the record has arrived, what it lacks isn't known. */}
-            {arriving(status) ? "Checking…" : `${met} of ${judged.length} met`}
-          </span>
+            {arriving(status) ? "Checking…" : `${met} of ${judged.length} ready`}
+          </strong>
         )}
+        {left && <span>{left}</span>}
       </h2>
+      {items.length > 0 && !arriving(status) && (
+        <progress value={met} max={judged.length} aria-label="How much is ready" />
+      )}
       {items.length > 0 && (
         <ul>
           {ordered.map(({ requirement, i }) => {
@@ -98,7 +102,7 @@ export function Requirements({
                       </>
                     )}
                     {isMet && manual && "Ticked by you."}
-                    {!isMet && manual && "Tick it once it's done."}
+                    {!isMet && manual && "Tick it when it's true."}
                     {!isMet && !manual && !arriving(status) && gapOf(requirement, items[i])}
                     {!isMet && !manual && status === "offline" && (
                       <span className="warn">
@@ -112,6 +116,11 @@ export function Requirements({
             );
           })}
         </ul>
+      )}
+      {files > 0 && (
+        <a className="button" href={`/api/applications/${application.id}/packet`} download>
+          {files === 1 ? "Get your file" : `Get your ${files} files`}
+        </a>
       )}
       {issue && (
         <p className="error small" role="alert">

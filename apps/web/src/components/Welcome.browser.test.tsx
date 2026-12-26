@@ -39,7 +39,7 @@ it("says what Kipi is for to someone with nothing in it, and gives one thing to 
   await using screen = await render(<Overview />);
   await expect
     .element(screen.getByRole("heading", { level: 1 }))
-    .toHaveTextContent("Keep what every form asks for.");
+    .toHaveTextContent("What are you applying for?");
   await expect.element(screen.getByText("Add files")).toBeVisible();
   // Asking an empty record anything, or reading it with an AI, comes later.
   await expect.element(screen.getByRole("button", { name: /^What do you need/ })).not.toBeInTheDocument();

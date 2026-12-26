@@ -10,7 +10,13 @@ import type { TheirCompany } from "./companies.ts";
 import type { Records, RecordStub } from "./handler.ts";
 
 const Listed = type({
-  result: { tools: type({ name: "string", "annotations?": { "readOnlyHint?": "boolean" } }).array() },
+  result: {
+    tools: type({
+      name: "string",
+      "title?": "string",
+      "annotations?": { "readOnlyHint?": "boolean", "destructiveHint?": "boolean" },
+    }).array(),
+  },
 });
 type Tool = RecordStub["tool"];
 const found: Tool = async () => ({ ok: true, value: { hits: ["Passport P123"] } });
@@ -187,6 +193,10 @@ it("marks the tools that only read, which is what lets Claude Code run a turn's 
   const reads = result.tools.filter(({ annotations }) => annotations?.readOnlyHint).map(({ name }) => name);
   expect(reads).toEqual(["describe", "query", "get", "search", "related", "ask", "draft", "photos"]);
   expect(result.tools.length).toBeGreaterThan(reads.length);
+  // Claude's directory and ChatGPT's both turn down a tool with no title or no word on whether it can delete.
+  const destroys = result.tools.filter(({ annotations }) => annotations?.destructiveHint !== false);
+  expect(destroys.map(({ name }) => name)).toEqual(["update", "undo", "organize", "inbox", "company"]);
+  expect(result.tools.filter(({ title }) => !title)).toEqual([]);
 });
 
 const HELD = {

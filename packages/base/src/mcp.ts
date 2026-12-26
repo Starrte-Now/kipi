@@ -8,7 +8,8 @@ import { runs } from "./chat.ts";
 import { PROMPTS } from "./prompts.ts";
 import { READS } from "./reads.ts";
 import { serveSkill } from "./skill.ts";
-import { ASK_PASSAGES, TOOLS } from "./tools.ts";
+import { hintsOf, TITLES } from "./tool-names.ts";
+import { ASK_PASSAGES, isTool as isToolName, TOOLS } from "./tools.ts";
 import type { Answer } from "./tools.ts";
 
 export const INSTRUCTIONS =
@@ -41,7 +42,7 @@ function toolServer(
     };
     const description = passages && name === "ask" ? ASK_PASSAGES : tool.description;
     // Claude Code runs a turn's calls one after another unless each tool says it only reads.
-    const hint = READS.has(name) && { annotations: { readOnlyHint: true } };
+    const hint = isToolName(name) && { title: TITLES[name], annotations: hintsOf(name, READS.has(name)) };
     server.registerTool(name, { description, inputSchema, ...hint }, async (args, ctx) => {
       let answer: Answer;
       try {

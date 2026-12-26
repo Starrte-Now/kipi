@@ -4047,7 +4047,7 @@ export type ToolOutput<N extends ToolName> = Extract<
   { readonly ok: true }
 >["value"];
 
-const isTool = (name: string): name is ToolName => Object.hasOwn(TOOLS, name);
+export const isTool = (name: string): name is ToolName => Object.hasOwn(TOOLS, name);
 
 function citedApproval(sql: Sql, args: unknown): string | undefined {
   if (typeof args !== "object" || args === null || !("approval_id" in args)) return undefined;

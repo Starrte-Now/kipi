@@ -6193,8 +6193,8 @@ button.later:not(.switch, .primary, .ghost, .image) {
   background: var(--bg-hover);
 }
 .requirements progress::-webkit-progress-value {
-  background: var(--amber);
+  background: var(--fg);
 }
 .requirements progress::-moz-progress-bar {
-  background: var(--amber);
+  background: var(--fg);
 }

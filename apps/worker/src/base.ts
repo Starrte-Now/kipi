@@ -919,6 +919,30 @@ export class Base extends DurableObject<Env> {
     return `blobs/${this.ctx.id.toString()}/${sha256}`;
   }
 
+  heldOpen(): Promise<string | undefined> {
+    return Promise.resolve(
+      planOf(this.sql, Date.now()).plan === "pro"
+        ? "You're still on Pro. Cancel it under Manage billing first, so you aren't charged again."
+        : undefined,
+    );
+  }
+
+  /** Erases the whole record: its files, then everything it stores. What is left is an empty one nobody owns. */
+  async erase(): Promise<void> {
+    // Before anything that can fail: a laptop's token is checked here, not against the registry.
+    this.sql.all("DELETE FROM tokens");
+    this.sql.all("DELETE FROM connections");
+    for (const ws of this.ctx.getWebSockets()) ws.close(1000, "This account was deleted.");
+    for (;;) {
+      const { objects } = await this.env.BLOBS.list({ prefix: this.#blobKey("") });
+      if (objects.length === 0) break;
+      await this.env.BLOBS.delete(objects.map(({ key }) => key));
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    migrate(this.sql);
+  }
+
   /** Asks for a passkey, then gives the one download it opens. */
   startBackup(
     caller: Caller,

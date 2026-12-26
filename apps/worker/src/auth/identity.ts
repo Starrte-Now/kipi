@@ -35,6 +35,8 @@ export interface Identity {
   who(request: Request): Promise<Who | undefined>;
   emailOf(userId: string): Promise<string | undefined>;
   emailsOf(userIds: ReadonlyArray<string>): Promise<Map<string, string>>;
+  /** Deletes the person's sign-in. One that's already gone is fine. */
+  remove(userId: string): Promise<void>;
   readonly passkeyTickets?: {
     open(): Promise<boolean>;
     mint(userId: string): Promise<string | undefined>;
@@ -177,6 +179,13 @@ async function clerkIdentity(env: Settings): Promise<Identity | undefined> {
       },
     },
     emailOf: async (userId) => verified(await clerk.users.getUser(userId)),
+    async remove(userId) {
+      try {
+        await clerk.users.deleteUser(userId);
+      } catch (error) {
+        if (!(error instanceof Error && "status" in error && error.status === 404)) throw error;
+      }
+    },
     async emailsOf(userIds) {
       const emails = new Map<string, string>();
       for (let at = 0; at < userIds.length; at += PAGE) {
@@ -210,6 +219,9 @@ export async function identityOf(env: Settings): Promise<Identity> {
     ...(clerk?.oauth && { oauth: clerk.oauth }),
     ...(clerk?.passkeyTickets && { passkeyTickets: clerk.passkeyTickets }),
     emailOf: async (userId) => devEmail(userId) ?? clerk?.emailOf(userId),
+    async remove(userId) {
+      if (!isDevUser(userId)) await clerk?.remove(userId);
+    },
     async emailsOf(userIds) {
       const emails =
         (await clerk?.emailsOf(userIds.filter((id) => !devEmail(id)))) ?? new Map<string, string>();

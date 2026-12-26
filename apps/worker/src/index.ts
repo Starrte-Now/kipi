@@ -317,6 +317,27 @@ const serveCompanies = (request: Request, env: Env, ctx: Background): Promise<Re
     });
   });
 
+const baseStub = (env: Env, baseId: string) => env.BASE.get(env.BASE.idFromString(baseId));
+
+const serveDeletion = (request: Request, env: Env, ctx: Background): Promise<Response> =>
+  withDb(env, ctx, async (pool) => {
+    const person = await siteSession(request, env, ctx)();
+    if (!person) return Response.json({ error: "Sign in first." }, { status: 401 });
+    if (request.headers.get("origin") !== new URL(request.url).origin)
+      return Response.json({ error: "This came from another site." }, { status: 403 });
+    const { deleteAccount, DELETE_ACCOUNT } = await import("./account-deletion.ts");
+    const sent: unknown = await request.json().catch(() => undefined);
+    const confirm = typeof sent === "object" && sent !== null && "confirm" in sent ? sent.confirm : undefined;
+    const identity = await identityOf(env);
+    const { status, body } = await deleteAccount(
+      { db: pool, record: baseStub(env, person.baseId), removeSignIn: (id) => identity.remove(id) },
+      { userId: person.userId, baseId: person.baseId },
+      confirm,
+      () => person.approval(DELETE_ACCOUNT),
+    );
+    return Response.json(body, { status, headers: { "cache-control": "no-store" } });
+  });
+
 const githubDeps = (env: Env, pool: Pool): Deps | undefined => {
   const app = githubApp(env);
   return (
@@ -453,6 +474,8 @@ export default {
       url.protocol = "https:";
       return Response.redirect(url.toString(), 308);
     }
+    if (url.pathname === "/api/account/delete" && request.method === "POST" && !isUsercontent(request, env))
+      return serveDeletion(request, env, ctx);
     if (isCompanyRoute(url.pathname) && !isUsercontent(request, env))
       return serveCompanies(request, env, ctx);
     const site = routeSite(request, env, siteSession(request, env, ctx));
@@ -629,6 +652,13 @@ export default {
       try {
         console.log("search samples swept", await sweepSamples(pool));
         console.log("usage events swept", await sweepUsage(pool));
+        const { finishDeletions } = await import("./account-deletion.ts");
+        const identity = await identityOf(env);
+        await finishDeletions(
+          pool,
+          (id) => baseStub(env, id),
+          (id) => identity.remove(id),
+        );
         const deps = githubDeps(env, pool);
         if (deps) console.log("github sweep", await sweep(deps));
       } finally {

@@ -51,8 +51,11 @@ export default {
         await page.goto(again.asks);
         await page.getByRole("button", { name: "Allow with your passkey" }).click();
         await page.getByText("Go back to your chat and continue.", { exact: false }).waitFor();
-        const answer = await said(agent, "ask", { ...ASK, question: "Where was I a tutor?" });
-        if (!answer.includes("Westbridge")) throw new Error(`no answer: ${answer.slice(0, 300)}`);
+        // Search learns of a note a little later on a deployed stage, so what it sees is asked for by type.
+        const answer = await said(agent, "ask", ASK);
+        if (answer.includes("noAccess")) throw new Error("it still sees nothing after she allowed it");
+        const roles = await said(agent, "query", { type: "Role" });
+        if (!roles.includes("Westbridge")) throw new Error(`her work isn't there: ${roles.slice(0, 300)}`);
         const scores = await said(agent, "query", { type: "TestScore" });
         if (scores.includes("IELTS")) throw new Error("her scores were shown without her choosing it");
       },

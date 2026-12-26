@@ -11,8 +11,27 @@ interface View {
   readonly name: string;
   readonly sees: "all" | "some" | "nothing";
   readonly sensitive: boolean;
-  readonly suggests: boolean;
+  readonly level: "read" | "propose" | "write";
+  readonly holdDays: number;
 }
+
+/** What it can do with what it sees, said before the person allows it. */
+const does = ({ level, holdDays }: View) =>
+  level === "read"
+    ? "It can only read. It changes nothing."
+    : level === "propose"
+      ? "It can only suggest changes. You accept them."
+      : `It's set to Edit, so it can add to and change what you allow here. ${
+          holdDays === 0
+            ? "Its changes apply at once."
+            : `A changed fact waits ${holdDays === 1 ? "a day" : `${holdDays} days`} first.`
+        } What you've checked still needs your passkey.`;
+
+const SEES = {
+  nothing: "It sees nothing until you choose.",
+  some: "You picked some notes for it before. Allowing here opens the rest too.",
+  all: "It already sees your notes.",
+} as const;
 
 const viewOf = (body: unknown): View | undefined =>
   typeof body === "object" &&
@@ -20,12 +39,20 @@ const viewOf = (body: unknown): View | undefined =>
   "name" in body &&
   "sees" in body &&
   "sensitive" in body &&
-  "suggests" in body &&
+  "level" in body &&
+  "holdDays" in body &&
   typeof body.name === "string" &&
   (body.sees === "all" || body.sees === "some" || body.sees === "nothing") &&
   typeof body.sensitive === "boolean" &&
-  typeof body.suggests === "boolean"
-    ? { name: body.name, sees: body.sees, sensitive: body.sensitive, suggests: body.suggests }
+  (body.level === "read" || body.level === "propose" || body.level === "write") &&
+  typeof body.holdDays === "number"
+    ? {
+        name: body.name,
+        sees: body.sees,
+        sensitive: body.sensitive,
+        level: body.level,
+        holdDays: body.holdDays,
+      }
     : undefined;
 
 const said = (body: unknown, key: "error" | "challenge") => {
@@ -100,21 +127,22 @@ export function Access({ connectionId }: { readonly connectionId: string }) {
   return (
     <section className="access">
       <h1>What may {view.name} see?</h1>
-      <p className="muted">
-        {view.sees === "nothing"
-          ? "It sees nothing until you choose."
-          : "It already sees some of your notes."}{" "}
-        You can change this any time.
-      </p>
+      <p className="muted">{SEES[view.sees]} You can change this any time.</p>
       <ul>
         <li>
-          <label htmlFor="access-notes">Work, projects and papers</label>
+          <label htmlFor="access-notes">
+            Your notes
+            <small>Work, projects, papers and anything else you haven't marked sensitive.</small>
+          </label>
           <Switch id="access-notes" checked={notes} disabled={busy} onCheckedChange={setNotes} />
         </li>
         <li>
           <label htmlFor="access-grades">
             Grades and test scores
-            <small>Most applications ask for them. Health, money and family notes come with them.</small>
+            <small>
+              Most applications ask for them. Everything else marked sensitive comes with them: passport
+              details, health, money, family and your diary.
+            </small>
           </label>
           <Switch
             id="access-grades"
@@ -126,11 +154,11 @@ export function Access({ connectionId }: { readonly connectionId: string }) {
         <li>
           <span>
             Passwords and ID numbers
-            <small>These stay hidden.</small>
+            <small>What you keep under Passwords and IDs stays hidden.</small>
           </span>
         </li>
       </ul>
-      {view.suggests && <p className="muted">It can only suggest changes. You accept them.</p>}
+      <p className="muted">{does(view)}</p>
       <button type="button" className="primary" disabled={busy || !notes} onClick={() => void allow()}>
         Allow with your passkey
       </button>

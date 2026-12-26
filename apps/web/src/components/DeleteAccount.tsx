@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
 import { sign } from "../approve.ts";
-import { api, forgetHere } from "../record.ts";
+import { api, forgetHere, whose } from "../record.ts";
 
 const WORDS = "delete my account";
 /** What the passkey signs, as the Worker names it (apps/worker/src/account-deletion.ts). */
@@ -49,15 +49,19 @@ export function DeleteAccount() {
       return stay(FAILED);
     }
     // It's gone by now, whatever happens below. Another account on this browser keeps its own copy.
-    try {
-      const user = await forgetHere();
-      const next = await globalThis.kipiAuth?.leave(user).catch(() => undefined);
-      location.replace(next ?? "/sign-in");
-    } catch {
+    const user = whose();
+    const cleared =
+      user !== undefined &&
+      (await forgetHere(user).then(
+        () => true,
+        () => false,
+      ));
+    const next = await globalThis.kipiAuth?.leave(user).catch(() => undefined);
+    if (cleared) location.replace(next ?? "/sign-in");
+    else
       setIssue(
         "Your account is deleted, but its copy on this device wasn't cleared. Clear this site's data in your browser.",
       );
-    }
   };
 
   return (

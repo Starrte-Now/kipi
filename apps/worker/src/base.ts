@@ -1351,13 +1351,14 @@ export class Base extends DurableObject<Env> {
   accessOf(connectionId: string) {
     const connection = getConnection(this.sql, connectionId);
     if (!connection) return undefined;
-    const { selection, sensitive, level } = connection;
+    const { selection, sensitive, level, holdDays } = connection;
     const chosen = selection && selection.notes.length + selection.folders.length + selection.types.length;
     return {
       name: connectionName(connection),
       sees: chosen === undefined ? ("all" as const) : chosen === 0 ? ("nothing" as const) : ("some" as const),
       sensitive,
-      suggests: level === "propose",
+      level,
+      holdDays,
     };
   }
 

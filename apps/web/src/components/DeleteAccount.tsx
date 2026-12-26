@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
 import { sign } from "../approve.ts";
-import { api, letGo } from "../record.ts";
+import { api, forgetHere } from "../record.ts";
 
 const WORDS = "delete my account";
 /** What the passkey signs, as the Worker names it (apps/worker/src/account-deletion.ts). */
@@ -21,17 +21,6 @@ const send = async () => {
   return { done: res.ok, asks, error: typeof error === "string" ? error : undefined };
 };
 
-/**
- * The account is gone by now. This signs out of it alone, as the menu does: its copy here goes, its other tabs close,
- * and another account on this browser keeps its own. If that stumbles, the page still leaves.
- */
-async function left() {
-  const next = await letGo()
-    .then(() => globalThis.kipiAuth?.leave())
-    .catch(() => undefined);
-  location.replace(next ?? "/sign-in");
-}
-
 /** The one thing in Kipi that can't be undone, so it says what goes and takes both the words and a passkey. */
 export function DeleteAccount() {
   const [typed, setTyped] = useState("");
@@ -40,6 +29,10 @@ export function DeleteAccount() {
   const field = useId();
   const ready = typed.trim().toLowerCase() === WORDS;
 
+  const stay = (why: string) => {
+    setBusy(false);
+    setIssue(why);
+  };
   const remove = async () => {
     setBusy(true);
     setIssue(undefined);
@@ -48,15 +41,22 @@ export function DeleteAccount() {
       let sent = await send();
       if (sent.asks) {
         const signed = await sign(ACTION);
-        if ("error" in signed) return setIssue(signed.error);
+        if ("error" in signed) return stay(signed.error);
         sent = await send();
       }
-      if (!sent.done) return setIssue(sent.error ?? FAILED);
-      await left();
+      if (!sent.done) return stay(sent.error ?? FAILED);
     } catch {
-      setIssue(FAILED);
-    } finally {
-      setBusy(false);
+      return stay(FAILED);
+    }
+    // It's gone by now, whatever happens below. Another account on this browser keeps its own copy.
+    try {
+      const user = await forgetHere();
+      const next = await globalThis.kipiAuth?.leave(user).catch(() => undefined);
+      location.replace(next ?? "/sign-in");
+    } catch {
+      setIssue(
+        "Your account is deleted, but its copy on this device wasn't cleared. Clear this site's data in your browser.",
+      );
     }
   };
 

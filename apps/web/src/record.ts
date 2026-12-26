@@ -363,6 +363,33 @@ export async function letGo() {
   await stop();
 }
 
+/**
+ * Deletes this account's own copy on this device, and answers whose it was. For an account that is already deleted:
+ * signing out clears it too, but only after a sign-in service that may no longer know them.
+ */
+export async function forgetHere(): Promise<string | undefined> {
+  const user = person;
+  await letGo();
+  if (user === undefined) return undefined;
+  const name = `kipi:${user}`;
+  const theirs = (await indexedDB.databases()).flatMap((db) =>
+    db.name !== undefined && (db.name === name || db.name.startsWith(`${name}:`)) ? [db.name] : [],
+  );
+  await Promise.all(
+    theirs.map(
+      (each) =>
+        new Promise<void>((resolve, reject) => {
+          const deleting = indexedDB.deleteDatabase(each);
+          deleting.addEventListener("success", () => resolve());
+          deleting.addEventListener("error", () => reject(deleting.error ?? new Error("not deleted")));
+          // Another tab still has it open. It closes once it hears of the sign-out, and the delete then goes through.
+          deleting.addEventListener("blocked", () => setTimeout(resolve, 3000));
+        }),
+    ),
+  );
+  return user;
+}
+
 async function stop() {
   stopped = true;
   const open = socket;

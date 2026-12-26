@@ -2236,7 +2236,7 @@ export const toolCases: Record<string, Case> = {
         const shut = call(sql, agent, tool, args);
         same(
           [shut["status"], "link" in shut && shut.link],
-          ["noAccess", "https://kipi.test/account#connection-permissions"],
+          ["noAccess", `https://kipi.test/access/${agent.connection?.id}`],
         );
       }
       const role = {

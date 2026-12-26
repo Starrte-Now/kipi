@@ -34,6 +34,7 @@ import { Route as CompaniesNewRouteImport } from './routes/companies.new'
 import { Route as FilesIndexRouteImport } from './routes/files.index'
 import { Route as FilesFileIdRouteImport } from './routes/files.$fileId'
 import { Route as NNoteIdRouteImport } from './routes/n.$noteId'
+import { Route as StartProgramIdRouteImport } from './routes/start.$programId'
 import { Route as CCompanyIdIndexRouteImport } from './routes/c.$companyId.index'
 import { Route as CCompanyIdPeopleRouteImport } from './routes/c.$companyId.people'
 import { Route as CCompanyIdApprovalsApprovalIdRouteImport } from './routes/c.$companyId.approvals.$approvalId'
@@ -164,6 +165,11 @@ const NNoteIdRoute = NNoteIdRouteImport.update({
   path: '/n/$noteId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StartProgramIdRoute = StartProgramIdRouteImport.update({
+  id: '/start/$programId',
+  path: '/start/$programId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CCompanyIdIndexRoute = CCompanyIdIndexRouteImport.update({
   id: '/c/$companyId/',
   path: '/c/$companyId/',
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/companies/new': typeof CompaniesNewRoute
   '/files/$fileId': typeof FilesFileIdRoute
   '/n/$noteId': typeof NNoteIdRoute
+  '/start/$programId': typeof StartProgramIdRoute
   '/approvals/': typeof ApprovalsIndexRoute
   '/files/': typeof FilesIndexRoute
   '/c/$companyId/people': typeof CCompanyIdPeopleRoute
@@ -241,6 +248,7 @@ export interface FileRoutesByTo {
   '/companies/new': typeof CompaniesNewRoute
   '/files/$fileId': typeof FilesFileIdRoute
   '/n/$noteId': typeof NNoteIdRoute
+  '/start/$programId': typeof StartProgramIdRoute
   '/approvals': typeof ApprovalsIndexRoute
   '/files': typeof FilesIndexRoute
   '/c/$companyId/people': typeof CCompanyIdPeopleRoute
@@ -273,6 +281,7 @@ export interface FileRoutesById {
   '/companies/new': typeof CompaniesNewRoute
   '/files/$fileId': typeof FilesFileIdRoute
   '/n/$noteId': typeof NNoteIdRoute
+  '/start/$programId': typeof StartProgramIdRoute
   '/approvals/': typeof ApprovalsIndexRoute
   '/files/': typeof FilesIndexRoute
   '/c/$companyId/people': typeof CCompanyIdPeopleRoute
@@ -306,6 +315,7 @@ export interface FileRouteTypes {
     | '/companies/new'
     | '/files/$fileId'
     | '/n/$noteId'
+    | '/start/$programId'
     | '/approvals/'
     | '/files/'
     | '/c/$companyId/people'
@@ -337,6 +347,7 @@ export interface FileRouteTypes {
     | '/companies/new'
     | '/files/$fileId'
     | '/n/$noteId'
+    | '/start/$programId'
     | '/approvals'
     | '/files'
     | '/c/$companyId/people'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/companies/new'
     | '/files/$fileId'
     | '/n/$noteId'
+    | '/start/$programId'
     | '/approvals/'
     | '/files/'
     | '/c/$companyId/people'
@@ -400,6 +412,7 @@ export interface RootRouteChildren {
   CompaniesNewRoute: typeof CompaniesNewRoute
   FilesFileIdRoute: typeof FilesFileIdRoute
   NNoteIdRoute: typeof NNoteIdRoute
+  StartProgramIdRoute: typeof StartProgramIdRoute
   ApprovalsIndexRoute: typeof ApprovalsIndexRoute
   FilesIndexRoute: typeof FilesIndexRoute
   CCompanyIdPeopleRoute: typeof CCompanyIdPeopleRoute
@@ -585,6 +598,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NNoteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/start/$programId': {
+      id: '/start/$programId'
+      path: '/start/$programId'
+      fullPath: '/start/$programId'
+      preLoaderRoute: typeof StartProgramIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/c/$companyId/': {
       id: '/c/$companyId/'
       path: '/c/$companyId'
@@ -640,6 +660,7 @@ const rootRouteChildren: RootRouteChildren = {
   CompaniesNewRoute: CompaniesNewRoute,
   FilesFileIdRoute: FilesFileIdRoute,
   NNoteIdRoute: NNoteIdRoute,
+  StartProgramIdRoute: StartProgramIdRoute,
   ApprovalsIndexRoute: ApprovalsIndexRoute,
   FilesIndexRoute: FilesIndexRoute,
   CCompanyIdPeopleRoute: CCompanyIdPeopleRoute,

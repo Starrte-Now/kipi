@@ -1,3 +1,4 @@
+import { PROGRAMS } from "@kipi/core";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 
@@ -8,14 +9,43 @@ import { AddFile } from "./AddFile.tsx";
 import { Clear } from "./Clear.tsx";
 import { Say } from "./Say.tsx";
 
-/** A record with nothing in it yet: what Kipi is for, and the one thing to do. */
+/** A record with nothing in it yet: what they're applying for, since that says what to keep. */
 export function Welcome() {
   return (
-    <Clear title="Keep what every form asks for.">
-      <Say>
-        Add a transcript, a score or a certificate. Kipi keeps each value beside the page that proves it,
-        ready for the next form.
-      </Say>
+    <Clear title="What are you applying for?">
+      <Say>See what it asks for, and what you already have.</Say>
+      <ul className="programs">
+        {PROGRAMS.map(({ id, title, closes }) => (
+          <li key={id}>
+            <span>
+              {title}
+              <small>Closes {closes}</small>
+            </span>
+            <Link
+              to="/start/$programId"
+              params={{ programId: id }}
+              className="add-file"
+              aria-label={`Start ${title}`}
+            >
+              Start
+            </Link>
+          </li>
+        ))}
+        <li>
+          <span>
+            Something else
+            <small>Another program, a visa or a job</small>
+          </span>
+          <Link
+            to="/new"
+            search={{ kind: "Application" }}
+            className="add-file quiet"
+            aria-label="Add something else"
+          >
+            Add
+          </Link>
+        </li>
+      </ul>
       <div className="welcome-acts">
         <AddFile />
         <Link to="/new" className="add-file quiet">
@@ -23,7 +53,7 @@ export function Welcome() {
         </Link>
       </div>
       <p className="muted">
-        Already use Claude? <a href="/account#connect-agent">Let it bring things in</a>.
+        Already use Claude? <a href="/account#connect-agent">Start there with your CV</a>.
       </p>
     </Clear>
   );

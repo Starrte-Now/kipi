@@ -24,6 +24,7 @@ import type { Scenario } from "./scenario.ts";
 import sampleFiles from "./sample-files.ts";
 import seededRecord from "./seeded-record.ts";
 import signInAddress from "./sign-in-address.ts";
+import startProgram from "./start-program.ts";
 import typeIn from "./type-in.ts";
 import uploadHandoff from "./upload-handoff.ts";
 
@@ -38,6 +39,7 @@ export const SCENARIOS = {
   "connect-agent": connectAgent,
   "delete-account": deleteAccount,
   "first-connection": firstConnection,
+  "start-program": startProgram,
   diary,
   "disconnect-app": disconnectApp,
   "edit-note": editNote,

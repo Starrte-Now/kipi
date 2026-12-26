@@ -186,3 +186,4 @@ export {
 export { TYPST_FONT, typstOf } from "./typst.ts";
 export { betterType } from "./filing.ts";
 export type { Fit } from "./filing.ts";
+export { applicationTo, PROGRAMS, type Program } from "./programs.ts";

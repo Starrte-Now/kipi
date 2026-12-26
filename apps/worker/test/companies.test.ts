@@ -681,3 +681,97 @@ describe("a question asked in the chat", () => {
     expect(asked).toContain(`${SITE}/today`);
   });
 });
+
+const files = async () => (await (await mf.getR2Bucket("BLOBS")).list()).objects.length;
+
+describe("deleting an account", () => {
+  const PATH = "/api/account/delete";
+  const confirm = "delete my account";
+
+  it("takes the words and a passkey, then nothing of theirs is left and nobody else loses a thing", async () => {
+    const [nadia, priya] = [await person("leaving-1"), await person("staying-1")];
+    for (const who of [nadia, priya]) await who.upload("/api/files", "cv.txt", `CV of ${who.tag}`);
+    const agent = await agentOf(nadia, "level=write&sensitive=1");
+    const [before, hers] = [await files(), (await own(priya)).length];
+    expect((await own(nadia)).length).toBeGreaterThan(0);
+
+    expect((await nadia.call(PATH, {})).status).toBe(400);
+    expect(await nadia.call(PATH, { confirm })).toMatchObject({ status: 409, body: { needsApproval: true } });
+    expect((await own(nadia)).length).toBeGreaterThan(0);
+
+    await nadia.call("/dev/passkey", { action: "delete-account" }).catch(() => undefined);
+    expect(await nadia.call(PATH, { confirm })).toMatchObject({ status: 200, body: { deleted: true } });
+    expect(await files()).toBe(before - 1);
+    expect((await nadia.call("/api/notes")).status).toBeGreaterThanOrEqual(400);
+    expect(await agent("describe", {}).catch(String)).not.toContain('"notes"');
+    const { rows } = await db.query<{ n: number }>(
+      `select count(*)::int as n from "approval_passkeys" where "userId" like '%leaving-1%'`,
+    );
+    expect(rows[0]?.n).toBe(0);
+    expect((await own(priya)).length).toBe(hers);
+  });
+
+  it("isn't done by a tab opened for someone else, nor with a passkey added in the last day", async () => {
+    const nadia = await person("leaving-4");
+    const kept = (await nadia.upload("/api/files", "cv.txt", "Still here")).status;
+    expect(kept).toBe(200);
+    const theirs = await mf.dispatchFetch(`${SITE}${PATH}`, {
+      method: "POST",
+      headers: {
+        cookie: nadia.cookie,
+        origin: SITE,
+        "content-type": "application/json",
+        "x-kipi-user": "someone-before",
+      },
+      body: JSON.stringify({ confirm }),
+    });
+    expect(theirs.status).toBe(403);
+
+    await db.query(
+      `update "bases" set "createdAt" = now() - interval '9 days' where "ownerId" like '%leaving-4%'`,
+    );
+    const passkey = (age: string) =>
+      db.query(
+        `insert into "approval_passkeys" ("credentialId", "userId", "publicKey", "createdAt")
+         select 'new-' || "id", "ownerId", '', now() - interval '${age}' from "bases" where "ownerId" like '%leaving-4%'
+         on conflict ("credentialId") do update set "createdAt" = excluded."createdAt"`,
+      );
+    await passkey("1 minute");
+    await nadia.call("/dev/passkey", { action: "delete-account" }).catch(() => undefined);
+    const early = await nadia.call(PATH, { confirm });
+    expect([early.status, String(early.body["error"])]).toEqual([409, expect.stringContaining("last day")]);
+    expect((await own(nadia)).length).toBeGreaterThan(0);
+
+    await passkey("2 days");
+    expect((await nadia.call(PATH, { confirm })).status).toBe(200);
+  });
+
+  it("waits while they're in a company, so none is left without them by accident", async () => {
+    const priya = await person("leaving-2");
+    await start(priya, "Acme Robotics");
+    const refused = await priya.call(PATH, { confirm });
+    expect(refused.status).toBe(409);
+    expect(String(refused.body["error"])).toContain("Acme Robotics");
+  });
+
+  it("finishes one that was cut short, and forgets whose it was once no old token can work", async () => {
+    const nadia = await person("leaving-3");
+    await nadia.upload("/api/files", "cv.txt", "CV cut short");
+    const before = await files();
+    await db.query(
+      `update "bases" set "deletedAt" = now() - interval '2 hours' where "ownerId" like '%leaving-3%'`,
+    );
+    const worker = await mf.getWorker();
+    const kept = async () =>
+      (await db.query(`select 1 from "bases" where "ownerId" like '%leaving-3%'`)).rows.length;
+    await worker.scheduled({ cron: "0 3 * * *" });
+    expect(await files()).toBe(before - 1);
+    // An app's token outlives the sign-in. While this row stands, it finds a deleted record and not a new one.
+    expect(await kept()).toBe(1);
+    await db.query(
+      `update "bases" set "deletedAt" = now() - interval '31 days' where "ownerId" like '%leaving-3%'`,
+    );
+    await worker.scheduled({ cron: "0 3 * * *" });
+    expect(await kept()).toBe(0);
+  });
+});

@@ -6235,3 +6235,8 @@ button.later:not(.switch, .primary, .ghost, .image) {
 .access > a {
   align-self: center;
 }
+.access > button.danger {
+  border: 1px solid var(--danger, #f0524f);
+  background: none;
+  color: var(--danger, #f0524f);
+}

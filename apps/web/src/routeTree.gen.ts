@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as BackupRouteImport } from './routes/backup'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as DeletedRouteImport } from './routes/deleted'
 import { Route as DiaryRouteImport } from './routes/diary'
 import { Route as EmailsRouteImport } from './routes/emails'
@@ -52,6 +53,11 @@ const SplatRoute = SplatRouteImport.update({
 const BackupRoute = BackupRouteImport.update({
   id: '/backup',
   path: '/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeletedRoute = DeletedRouteImport.update({
@@ -190,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/backup': typeof BackupRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/deleted': typeof DeletedRoute
   '/diary': typeof DiaryRoute
   '/emails': typeof EmailsRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/backup': typeof BackupRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/deleted': typeof DeletedRoute
   '/diary': typeof DiaryRoute
   '/emails': typeof EmailsRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/backup': typeof BackupRoute
+  '/delete-account': typeof DeleteAccountRoute
   '/deleted': typeof DeletedRoute
   '/diary': typeof DiaryRoute
   '/emails': typeof EmailsRoute
@@ -286,6 +295,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/backup'
+    | '/delete-account'
     | '/deleted'
     | '/diary'
     | '/emails'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/backup'
+    | '/delete-account'
     | '/deleted'
     | '/diary'
     | '/emails'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/backup'
+    | '/delete-account'
     | '/deleted'
     | '/diary'
     | '/emails'
@@ -380,6 +392,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   BackupRoute: typeof BackupRoute
+  DeleteAccountRoute: typeof DeleteAccountRoute
   DeletedRoute: typeof DeletedRoute
   DiaryRoute: typeof DiaryRoute
   EmailsRoute: typeof EmailsRoute
@@ -429,6 +442,13 @@ declare module '@tanstack/react-router' {
       path: '/backup'
       fullPath: '/backup'
       preLoaderRoute: typeof BackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deleted': {
@@ -620,6 +640,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   BackupRoute: BackupRoute,
+  DeleteAccountRoute: DeleteAccountRoute,
   DeletedRoute: DeletedRoute,
   DiaryRoute: DiaryRoute,
   EmailsRoute: EmailsRoute,

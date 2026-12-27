@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { locks } from "node:worker_threads";
 
-import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { indexedDbStore, openTabStore } from "../src/browser.ts";
 import { cases, runCase } from "./cases.ts";
@@ -40,6 +40,17 @@ describe("browser: IndexedDB", () => {
     world.settle();
     expect(world.note("01M6AAAAAAAAAAAAAAAAAAAAA1")?.raw).toContain("unsent\n");
     await Promise.all([second.release(), third.release()]);
+  });
+
+  it("a slot whose database can't open is let go, for the next tab to try", async () => {
+    vi.spyOn(indexedDB, "open").mockImplementationOnce(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    await expect(openTabStore("denied", locks)).rejects.toThrow("denied");
+    const next = await openTabStore("denied", locks);
+    await next.store.load();
+    expect((await indexedDB.databases()).map(({ name }) => name)).toContain("denied:0");
+    await next.release();
   });
 
   it("a released slot leaves its database free to delete, as sign-out does", async () => {

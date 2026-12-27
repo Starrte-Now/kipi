@@ -19,6 +19,7 @@ import loosenNote from "./loosen-note.ts";
 import manyFiles from "./many-files.ts";
 import needsYou from "./needs-you.ts";
 import passkeyApproval from "./passkey-approval.ts";
+import pressOn from "./press-on.ts";
 import questionsHidden from "./questions-hidden.ts";
 import reviewBody from "./review-body.ts";
 import reviewChecked from "./review-checked.ts";
@@ -38,6 +39,7 @@ export const SCENARIOS = {
   "agent-proposal": agentProposal,
   "first-project": firstProject,
   "project-proposal": projectProposal,
+  "press-on": pressOn,
   "blocked-storage": blockedStorage,
   company,
   "connect-agent": connectAgent,

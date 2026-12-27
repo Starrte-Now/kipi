@@ -9,6 +9,26 @@ import { crashed } from "./usage.ts";
 const carriesTitle = (from: string | undefined, to: string) =>
   (from === "/" && to.startsWith("/n/")) || (to === "/" && from?.startsWith("/n/") === true);
 
+/**
+ * While the next page draws, the browser holds this one still and gives every press to the page itself, so one on the
+ * bar went nowhere. The title stays home then, and the bar gets its press.
+ */
+function hearTheBar(trip: ViewTransition) {
+  const pass = (press: MouseEvent) => {
+    if (press.target !== document.documentElement) return;
+    trip.skipTransition();
+    const hand = () =>
+      document
+        .elementFromPoint(press.clientX, press.clientY)
+        ?.closest(":is(.bar, .tabs) :is(a, button)")
+        ?.dispatchEvent(new MouseEvent("click", press));
+    trip.updateCallbackDone.then(hand, hand);
+  };
+  document.addEventListener("click", pass);
+  const stop = () => document.removeEventListener("click", pass);
+  trip.finished.then(stop, stop);
+}
+
 export function getRouter() {
   const router = createRouter({
     routeTree,
@@ -39,6 +59,7 @@ export function getRouter() {
     const trip = document.startViewTransition(draw);
     // Someone went on before the title landed, so it never sets out. The router leaves that as an error of the page.
     trip.ready.catch(() => undefined);
+    hearTheBar(trip);
     return trip.updateCallbackDone;
   };
   return router;

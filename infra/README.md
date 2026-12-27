@@ -16,7 +16,9 @@ Each stage's Neon branch is cut from that project's `main`. `vp run dev` runs th
 Durable Objects locally, but the Neon branch is real, so local runs talk to Postgres like a deploy does.
 
 The Neon free plan allows 10 branches per project. Run `vp run destroy --stage dev_$USER` (or `live_$USER`)
-when you are done with a personal stage.
+when you are done with a personal stage. A preview is destroyed when its PR closes; `preview-cleanup.yml` also runs
+[`sweep-previews.ts`](../scripts/sweep-previews.ts) every three hours for closed PRs whose preview is still up. To run
+it now: `gh workflow run preview-cleanup.yml`.
 
 ## Secrets (Doppler project `keepkipi`)
 

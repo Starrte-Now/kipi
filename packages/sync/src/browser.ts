@@ -80,13 +80,21 @@ export async function openTabStore(
     const name = `${prefix}:${slot}`;
     const unlock = await hold(locks, name);
     if (!unlock) continue;
-    const store = indexedDbStore(name);
-    // Closing the tab's connection first, so a sign-out deleting the database isn't blocked by it.
-    const release = async () => {
-      await store.close();
+    try {
+      const store = indexedDbStore(name);
+      // Closing the tab's connection first, so a sign-out deleting the database isn't blocked by it.
+      const release = async () => {
+        try {
+          await store.close();
+        } finally {
+          await unlock();
+        }
+      };
+      return { store, release };
+    } catch (error) {
       await unlock();
-    };
-    return { store, release };
+      throw error;
+    }
   }
 }
 

@@ -8,7 +8,8 @@ import {
   resolveRelation,
 } from "@kipi/core";
 import type { DeletedNote, Fields, Manifest } from "@kipi/core";
-import { SyncClient } from "@kipi/sync";
+import { emptyState, SyncClient } from "@kipi/sync";
+import type { Options } from "@kipi/sync";
 import { openTabStore } from "@kipi/sync/browser";
 import { useSyncExternalStore } from "react";
 
@@ -27,7 +28,7 @@ import {
 } from "./decode.ts";
 import type { Saved, SaveOnline } from "./fields.ts";
 import { inPathOrder } from "./names.ts";
-import { timed, track, watch } from "./usage.ts";
+import { crashed, timed, track, watch } from "./usage.ts";
 
 export type Status = "loading" | "connecting" | "live" | "offline" | "signed-out";
 
@@ -103,24 +104,37 @@ export const remembered = () => {
   }
 };
 
+/**
+ * The record with this tab's copy on the device. A browser can refuse to keep one: blocked storage, a full disk, a lock
+ * it won't give. The record then lives in this tab alone, and comes from the server.
+ */
+async function openClient(user: string) {
+  const options: Options = {
+    send: (message) => socket?.send(JSON.stringify(message)),
+    newClientId: () => crypto.randomUUID(),
+    schemaVersion: 0,
+    appVersion: "web",
+  };
+  let slot: Awaited<ReturnType<typeof openTabStore>> | undefined;
+  try {
+    slot = await openTabStore(`${STORE_PREFIX}${user}`);
+    return { opened: await SyncClient.open({ ...options, store: slot.store }), close: slot.release };
+  } catch (error) {
+    crashed(error);
+    await slot?.release().catch(() => undefined);
+    return { opened: new SyncClient(emptyState(options.newClientId()), options), close: undefined };
+  }
+}
+
 async function openStore(user: string) {
   await release?.();
   release = undefined;
   socket?.close();
   if (stopped) return;
-  const slot = await openTabStore(`${STORE_PREFIX}${user}`);
+  const { opened, close } = await openClient(user);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- Sign-out can stop the record during the await.
-  if (stopped) return slot.release();
-  const opened = await SyncClient.open({
-    store: slot.store,
-    send: (message) => socket?.send(JSON.stringify(message)),
-    newClientId: () => crypto.randomUUID(),
-    schemaVersion: 0,
-    appVersion: "web",
-  });
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- Sign-out can stop the record during the await.
-  if (stopped) return slot.release();
-  release = slot.release;
+  if (stopped) return close?.();
+  release = close;
   client = opened;
   client.subscribe(changed);
   changed();

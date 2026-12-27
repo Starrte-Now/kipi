@@ -65,7 +65,7 @@ const loading = extract(({ document }) => document.querySelector(".page-loading"
 const words = extract(({ document }) => (document.querySelector("main")?.textContent ?? "").trim().length);
 const sideways = extract(({ document, window }) => document.documentElement.scrollWidth - window.innerWidth);
 
-/** Chrome's own, as a reload takes the page down under a lock or a worker it had asked for. Nothing is left to break. */
+/** Chrome's own, as a reload takes the page down under a worker it had asked for. Nothing is left to break. */
 const TORN_DOWN = "The provided callback is no longer runnable";
 const errors = extract(({ errors: { uncaughtExceptions } }) =>
   uncaughtExceptions.map(({ text, remote_object: thrown }) => `${text} ${thrown?.description ?? ""}`),

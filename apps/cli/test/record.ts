@@ -53,7 +53,7 @@ const BEFORE_GRADES = 30;
 export function restoreBeforeGrades(sql: Sql) {
   sql.all("ALTER TABLE files DROP COLUMN openedBy");
   sql.all("ALTER TABLE connections DROP COLUMN opensFiles");
-  sql.all("DROP TABLE kept_projects");
+  for (const table of ["kept_projects", "lock_wraps", "lock_items"]) sql.all(`DROP TABLE ${table}`);
   sql.all("ALTER TABLE connections DROP COLUMN companies");
   sql.all("ALTER TABLE files DROP COLUMN reading");
   sql.all("ALTER TABLE files DROP COLUMN pageImages");

@@ -277,7 +277,7 @@ export default {
         await page.goto(passport);
         await page.getByRole("button", { name: "Delete" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-        await page.getByText("Deleted Passport").waitFor();
+        await page.getByText("Deleted Passport").first().waitFor();
         const gone = await page.request.get(
           new URL(`/api/lock/items/${passport.split("/").at(-1)}`, page.url()).href,
         );

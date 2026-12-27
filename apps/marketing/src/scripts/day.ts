@@ -1,4 +1,5 @@
 // One day, scrubbed by scroll: the amber dot crosses the sky as the sun, the clock runs, and each stop has its own screen.
+import type { Layout } from "./layout.ts";
 import { easeInOut, easeOut, lerp, one, progress } from "./math.ts";
 
 /** How much longer the last moment stays, in moments. */
@@ -8,17 +9,14 @@ const LAST = 0.75;
 const GROW: Readonly<Record<string, number>> = { phone: 1.55, tablet: 1.3, laptop: 1.13 };
 
 export interface Day {
-  readonly size: (width: number, height: number, wide: boolean) => void;
-  readonly draw: (scrolled: number) => void;
+  readonly size: (layout: Layout) => void;
+  readonly draw: (scrolled: number, pinned: { readonly from: number; readonly length: number }) => void;
   readonly section: HTMLElement;
   readonly sun: HTMLElement;
-  /** Where the pinned part starts and how far it scrolls. */
-  readonly span: () => { readonly from: number; readonly length: number };
 }
 
 export function startDay(): Day {
   const section = one(".day");
-  const heading = one("h2", section);
   const sun = one(".sun", section);
   const way = one(".sky", section).querySelector("path");
   const digits = [...section.querySelectorAll<HTMLElement>(".clock b")];
@@ -34,20 +32,16 @@ export function startDay(): Day {
     };
   });
   let [width, height, wide] = [0, 0, true];
+  /** How far a screen slides out as the next one comes. */
+  let slide = 0;
 
   /** The sun's place at `t`, from morning to night. */
   const sky = (t: number) => {
     const [low, high] = wide ? [0.36, 0.15] : [0.235, 0.135];
     return { x: lerp(0.07, 0.93, t) * width, y: lerp(low, high, 4 * t * (1 - t)) * height };
   };
-  /** The heading comes first. The pinned part can't be measured itself, as it moves with the page. */
-  const span = () => ({
-    from: section.offsetTop + heading.offsetHeight,
-    length: section.offsetHeight - heading.offsetHeight - height,
-  });
 
-  function draw(scrolled: number) {
-    const { from, length } = span();
+  function draw(scrolled: number, { from, length }: { readonly from: number; readonly length: number }) {
     if (scrolled < from - height || scrolled > from + length + height) return;
     const turned = progress(scrolled, from, from + length) * (moments.length - 1 + LAST);
     const whole = Math.min(moments.length - 1, Math.floor(turned));
@@ -68,7 +62,7 @@ export function startDay(): Day {
       told.style.transform = `translate3d(0,${off * 54}px,0)`;
       // The next screen comes up from the ground as the last one leaves over it.
       shown.style.opacity = String(progress(1 - far * 1.35, 0, 0.5));
-      shown.style.transform = `translate3d(${off * width * (wide ? 0.2 : 0.7)}px,${(1 - Math.cos(off * Math.PI * 0.5)) * height * 0.1}px,0) rotate(${off * 5}deg) scale(${1 - far * 0.12})`;
+      shown.style.transform = `translate3d(${off * slide}px,${(1 - Math.cos(off * Math.PI * 0.5)) * height * 0.1}px,0) rotate(${off * 5}deg) scale(${1 - far * 0.12})`;
       const wrote =
         i === 0
           ? progress(scrolled, from - height * 0.25, from + height * 0.1)
@@ -81,8 +75,9 @@ export function startDay(): Day {
     sun.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
   }
 
-  function size(w: number, h: number, isWide: boolean) {
-    [width, height, wide] = [w, h, isWide];
+  function size({ kind: how, width: w, height: h, page }: Layout) {
+    [width, height, wide] = [w, h, how === "wide"];
+    slide = wide ? w * 0.2 : page.width * (how === "book" ? 0.35 : 0.7);
     const points = Array.from({ length: 41 }, (_, i) => sky(i / 40));
     way?.setAttribute("d", `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}`);
     for (const { told, shown } of moments) {
@@ -90,14 +85,15 @@ export function startDay(): Day {
       const kind = dev.classList[2] ?? "";
       const em = wide
         ? Math.min(h * 0.0128, w * 0.0088) * (kind === "phone" ? 1.2 : 1)
-        : w * 0.0184 * (GROW[kind] ?? 1);
+        : page.width * 0.0184 * (GROW[kind] ?? 1);
       dev.style.fontSize = `${em}px`;
       if (wide) continue;
-      // Never over the words above it, however short the phone.
+      // Never over the words above it, however short the phone. In a book they're on the other page.
       const tall = dev.offsetHeight - one(".screen", dev).offsetTop;
-      const room = shown.offsetTop + shown.offsetHeight - told.offsetTop - told.offsetHeight - 22;
+      const top = how === "book" ? h * 0.24 : told.offsetTop + told.offsetHeight;
+      const room = shown.offsetTop + shown.offsetHeight - top - 22;
       if (tall > room) dev.style.fontSize = `${(em * room) / tall}px`;
     }
   }
-  return { size, draw, section, sun, span };
+  return { size, draw, section, sun };
 }

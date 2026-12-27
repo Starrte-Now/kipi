@@ -111,8 +111,9 @@ export function startSearch(still: boolean, changed: () => void) {
       draw();
     });
 
-  // The preview measures lines of text, so it lines up again once the documents' fonts arrive.
+  // The preview measures lines of text, so it lines up again once the documents' fonts arrive, or its size changes.
   void document.fonts.ready.then(() => choose(chosen));
+  new ResizeObserver(() => choose(chosen)).observe(preview);
 
   // It types once when you reach it, unless you got there first.
   const word = "warranty";

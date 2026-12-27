@@ -15,14 +15,14 @@ export type Track = readonly [Key, ...Array<Key>];
 const REST: Pose = { x: 0, y: 0, scale: 1, rx: 0, ry: 0, rz: 0, dim: 0 };
 const key = (at: number, pose: Partial<Pose> = {}): Key => ({ ...REST, ...pose, at });
 
-/** One paper from each part of a life, back to front, with the printed dots it breaks into and the logo's hole its dots end in. */
+/** One paper from each part of a life, back to front, with the hole in the logo it folds into. */
 export const PAPERS = [
-  { name: "ielts", part: "studies", cols: 5, rows: 7, hole: [-13, 13] },
-  { name: "receipt", part: "home", cols: 3, rows: 7, hole: [13, -13] },
-  { name: "card", part: "you", cols: 6, rows: 4, hole: [0, 0] },
-  { name: "passport", part: "trips", cols: 5, rows: 4, hole: [-13, 0] },
-  { name: "decision", part: "decisions", cols: 6, rows: 6, hole: [0, -13] },
-  { name: "project", part: "projects", cols: 5, rows: 7, hole: [-13, -13] },
+  { name: "ielts", part: "studies", hole: [-13, 13] },
+  { name: "receipt", part: "home", hole: [13, -13] },
+  { name: "card", part: "you", hole: [0, 0] },
+  { name: "passport", part: "trips", hole: [-13, 0] },
+  { name: "decision", part: "decisions", hole: [0, -13] },
+  { name: "project", part: "projects", hole: [-13, -13] },
 ] as const;
 export type Paper = (typeof PAPERS)[number]["name"];
 export const OUTS = ["laptop", "browser", "home", "phone"] as const;
@@ -35,7 +35,7 @@ export const ASKED = 4;
 /** The story runs on past 1, for the machines. */
 export const END = 1.27;
 
-/** The papers lie flat and still from here until they come apart. */
+/** The papers lie flat and still from here until they fold away. */
 export const FLAT = 0.165;
 
 const fan = (pile: Partial<Pose>, open: Partial<Pose>, flat: Partial<Pose>): Track => [

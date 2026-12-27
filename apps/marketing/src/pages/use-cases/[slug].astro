@@ -1,0 +1,34 @@
+---
+import Page from "../../layouts/Page.astro";
+import { USES } from "../../uses.ts";
+export function getStaticPaths() {
+  return USES.map((use, i) => ({ params: { slug: use.slug }, props: { use, next: USES[(i + 1) % USES.length] } }));
+}
+const { use, next } = Astro.props;
+const APP: string = import.meta.env.PUBLIC_APP_ORIGIN ?? "http://localhost:1337";
+---
+<Page title={`${use.name} with Kipi`} description={use.lede} path={`/use-cases/${use.slug}`} here={use.slug}>
+  <article class="use">
+    <div class="top">
+      <div>
+        <h1 class="disp">{use.name}<i class="stop"></i></h1>
+        <p class="lede">{use.lede}</p>
+        <a class="btn go" href={APP}>Start your memory</a>
+      </div>
+      <figure class="sheet" aria-label="An example">
+        <p class="me">{use.say}</p>
+        <p class="got disp">{use.get}</p>
+        <figcaption class="src"><i></i>{use.from}</figcaption>
+      </figure>
+    </div>
+    <section class="how">
+      <h2 class="disp">How to do it</h2>
+      <ol>{use.steps.map((step, i) => <li><b class="disp">{i + 1}</b><div><h3 class="disp">{step.do}</h3><p>{step.how}</p></div>{step.type ? (step.type.startsWith("kipi ") ? <code>{step.type}</code> : <p class="me">{step.type}</p>) : <span></span>}</li>)}</ol>
+    </section>
+    <div class="more">
+      <section><h2 class="disp">Then ask</h2><ul class="asks2">{use.also.map((line) => <li class="me">{line}</li>)}</ul></section>
+      <section><h2 class="disp">Good to know</h2><ul class="know">{use.know.map((line) => <li>{line}</li>)}</ul></section>
+    </div>
+    <a class="next" href={`/use-cases/${next.slug}`}><span>Next</span><b class="disp">{next.name}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5.5 19.5 12 13 18.5" /></svg></a>
+  </article>
+</Page>

@@ -18,3 +18,14 @@ export function inputAt(selector: string, root: ParentNode = document): HTMLInpu
   if (!(found instanceof HTMLInputElement)) throw new Error(`${selector} is not an input`);
   return found;
 }
+
+/** Plays `draw` from 0 to 1 once, over so many seconds. */
+export function play(seconds: number, draw: (t: number) => void) {
+  const born = performance.now();
+  const frame = (now: number) => {
+    const t = progress(now - born, 0, seconds * 1000);
+    draw(t);
+    if (t < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}

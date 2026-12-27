@@ -18,6 +18,7 @@ const SHELVES = [
       "Me",
       "Document",
       "IdDocument",
+      "LockedDocument",
       "Visa",
       "License",
       "Profile",

@@ -41,6 +41,7 @@ const PAGES = [
   { to: "/diary", label: "Diary" },
   { to: "/today", label: "Needs you" },
   { to: "/new", label: "Type something in" },
+  { to: "/lock", label: "Add a passport or ID" },
   { to: "/settings", label: "Settings" },
   { to: "/secrets", label: "Passwords and IDs" },
   { to: "/deleted", label: "Recently deleted" },

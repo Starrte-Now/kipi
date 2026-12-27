@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { adding, filesIn, underway, useAdding, usePaused } from "../adding.ts";
 import type { Adding } from "../adding.ts";
+import { lockedKindOf, offer } from "../offered.ts";
 import { refresh, useOnline } from "../record.ts";
 import { AnimatePresence, motion } from "motion/react";
 import { PANEL } from "../motion.ts";
@@ -30,29 +31,46 @@ function useProgress(): Progress | undefined {
   };
 }
 
-/** One file opens where it lands. Several go to Files at once, where each shows how it's getting on. */
+/**
+ * One file opens where it lands. Several go to Files at once, where each shows how it's getting on. One that may be a
+ * passport or an ID goes nowhere yet: the person is offered the lock for it first (AddLocked.tsx), and `sure` is how
+ * they say it isn't one.
+ */
 export function useUpload() {
   const navigate = useNavigate();
   const router = useRouter();
-  return async (files: ReadonlyArray<File>) => {
+  return async (picked: ReadonlyArray<File>, { sure = false }: { readonly sure?: boolean } = {}) => {
+    if (picked.length === 0) return;
+    // A new batch starts clean, and one said to be no passport is still of its batch. What failed before stays until
+    // someone puts it away.
+    if (!sure)
+      adding.dismiss(
+        adding
+          .list()
+          .filter(({ state }) => state.kind === "added")
+          .map(({ id }) => id),
+      );
+    // On the lock's own page, whatever is dropped or picked is for the form there.
+    const locking = router.state.location.pathname === "/lock";
+    const lockable = sure ? [] : picked.filter((file) => locking || lockedKindOf(file.name) !== undefined);
+    if (lockable.length > 0) offer(lockable);
+    const files = picked.filter((file) => !lockable.includes(file));
+    const [first] = lockable;
+    if (first && !locking) {
+      if (files.length > 0) void adding.add(files).then(refresh);
+      return navigate({ to: "/lock", search: { kind: lockedKindOf(first.name) ?? "passport" } });
+    }
     if (files.length === 0) return;
-    // A new batch starts clean. What failed before stays until someone puts it away.
-    adding.dismiss(
-      adding
-        .list()
-        .filter(({ state }) => state.kind === "added")
-        .map(({ id }) => id),
-    );
     const from = router.state.location.pathname;
     const alone = files.length === 1 && adding.list().length === 0 && from !== "/files";
     if (!alone && from !== "/files") void navigate({ to: "/files" });
-    const [first] = await adding.add(files);
+    const [added] = await adding.add(files);
     await refresh();
-    if (!alone || !first) return;
-    adding.dismiss([first.id]);
-    const { state } = first;
+    if (!alone || !added) return;
+    adding.dismiss([added.id]);
+    const { state } = added;
     if (state.kind === "failed")
-      return toast.error(`${first.file.name} wasn't added. ${state.why}`, { duration: 8000 });
+      return toast.error(`${added.file.name} wasn't added. ${state.why}`, { duration: 8000 });
     if (state.kind !== "added") return;
     if (state.again) toast.success("This file was already in your record.");
     // Someone who has moved on meanwhile stays where they are.

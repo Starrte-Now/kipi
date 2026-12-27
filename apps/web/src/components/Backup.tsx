@@ -74,6 +74,9 @@ function Download({ view, online }: { readonly view: BackupView; readonly online
             "Files, passports and scans included",
             view.files === 0 ? "0" : `${count(view.files)} · ${fileSize(view.bytes)}`,
           ],
+          ...(view.locked > 0
+            ? [["Passports and IDs in Kipi's lock, still locked", count(view.locked)] as const]
+            : []),
           ["What you checked, your types and settings", "all"],
         ]}
       />
@@ -85,6 +88,7 @@ function Download({ view, online }: { readonly view: BackupView; readonly online
       )}
       <p className="warn small">
         The file isn't encrypted, and it holds everything above. Keep it somewhere private.
+        {view.locked > 0 && " What's locked stays locked in it: only your passkey opens it."}
       </p>
       <p className="muted small">
         Not inside: saved passwords and ID numbers (it lists their names), and what each AI may do.
@@ -103,13 +107,16 @@ type Step =
   | { readonly at: "done"; readonly restored: Restored };
 
 function Done({ restored }: { readonly restored: Restored }) {
-  const { notes, files, unchecked, secrets } = restored;
+  const { notes, files, locked, unchecked, secrets } = restored;
   return (
     <div role="status">
       <h2>
         {many(notes, "note")} and {many(files, "file")} are back
       </h2>
       <p>Connect your AI and laptops again: what they could do wasn't restored.</p>
+      {locked > 0 && (
+        <p>What you locked is back, still locked. The passkey that opened it before opens it now.</p>
+      )}
       {secrets.length > 0 && <p>Save these again under Passwords and IDs: {secrets.join(", ")}.</p>}
       {unchecked > 0 && (
         <p className="warn">
@@ -208,6 +215,7 @@ function Restore({
               ["Notes", count(backup.notes)],
               ["Versions of them", count(backup.versions)],
               ["Files", backup.files === 0 ? "0" : `${count(backup.files)} · ${fileSize(backup.bytes)}`],
+              ...(backup.locked > 0 ? [["Locked passports and IDs", count(backup.locked)] as const] : []),
               ["Missing files", backup.missing.length === 0 ? "none" : count(backup.missing.length)],
             ]}
           />

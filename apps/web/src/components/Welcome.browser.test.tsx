@@ -85,8 +85,6 @@ it("leaves room for what forms ask, for as long as it isn't there", async () => 
   await expect
     .element(slots.getByRole("link", { name: /^CGPA/ }))
     .toHaveAttribute("href", "/new?kind=Education");
-  await expect
-    .element(slots.getByRole("link", { name: /^Passport/ }))
-    .toHaveAttribute("href", "/secrets?add=true");
+  await expect.element(slots.getByRole("link", { name: /^Passport/ })).toHaveAttribute("href", "/lock");
   await expect.element(slots.getByRole("link", { name: /^Test score/ })).not.toBeInTheDocument();
 });

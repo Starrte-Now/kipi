@@ -17,6 +17,7 @@ import { Route as DiaryRouteImport } from './routes/diary'
 import { Route as EmailsRouteImport } from './routes/emails'
 import { Route as FillRouteImport } from './routes/fill'
 import { Route as JoinRouteImport } from './routes/join'
+import { Route as LockRouteImport } from './routes/lock'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as QuestionsRouteImport } from './routes/questions'
@@ -75,6 +76,11 @@ const FillRoute = FillRouteImport.update({
 const JoinRoute = JoinRouteImport.update({
   id: '/join',
   path: '/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LockRoute = LockRouteImport.update({
+  id: '/lock',
+  path: '/lock',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewRoute = NewRouteImport.update({
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/emails': typeof EmailsRoute
   '/fill': typeof FillRoute
   '/join': typeof JoinRoute
+  '/lock': typeof LockRoute
   '/new': typeof NewRoute
   '/proposals': typeof ProposalsRoute
   '/questions': typeof QuestionsRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/emails': typeof EmailsRoute
   '/fill': typeof FillRoute
   '/join': typeof JoinRoute
+  '/lock': typeof LockRoute
   '/new': typeof NewRoute
   '/proposals': typeof ProposalsRoute
   '/questions': typeof QuestionsRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/emails': typeof EmailsRoute
   '/fill': typeof FillRoute
   '/join': typeof JoinRoute
+  '/lock': typeof LockRoute
   '/new': typeof NewRoute
   '/proposals': typeof ProposalsRoute
   '/questions': typeof QuestionsRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/emails'
     | '/fill'
     | '/join'
+    | '/lock'
     | '/new'
     | '/proposals'
     | '/questions'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/emails'
     | '/fill'
     | '/join'
+    | '/lock'
     | '/new'
     | '/proposals'
     | '/questions'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/emails'
     | '/fill'
     | '/join'
+    | '/lock'
     | '/new'
     | '/proposals'
     | '/questions'
@@ -361,6 +373,7 @@ export interface RootRouteChildren {
   EmailsRoute: typeof EmailsRoute
   FillRoute: typeof FillRoute
   JoinRoute: typeof JoinRoute
+  LockRoute: typeof LockRoute
   NewRoute: typeof NewRoute
   ProposalsRoute: typeof ProposalsRoute
   QuestionsRoute: typeof QuestionsRoute
@@ -438,6 +451,13 @@ declare module '@tanstack/react-router' {
       path: '/join'
       fullPath: '/join'
       preLoaderRoute: typeof JoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lock': {
+      id: '/lock'
+      path: '/lock'
+      fullPath: '/lock'
+      preLoaderRoute: typeof LockRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/new': {
@@ -585,6 +605,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmailsRoute: EmailsRoute,
   FillRoute: FillRoute,
   JoinRoute: JoinRoute,
+  LockRoute: LockRoute,
   NewRoute: NewRoute,
   ProposalsRoute: ProposalsRoute,
   QuestionsRoute: QuestionsRoute,

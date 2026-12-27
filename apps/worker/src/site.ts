@@ -813,10 +813,12 @@ async function serveBackup(
   }
   const [, part, id] = /^\/api\/restore\/(files|locked)\/([0-9a-f]{64})$/.exec(pathname) ?? [];
   if (id === undefined) return failed(404, "Not found");
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES) return tooLarge();
+  const locked = part === "locked";
+  const most = locked ? BOX_BYTES : MAX_UPLOAD_BYTES;
+  if (Number(request.headers.get("content-length") ?? 0) > most) return tooLarge();
   const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength > MAX_UPLOAD_BYTES) return tooLarge();
-  const sent = await record.restoreFile(id, bytes, caller, part === "locked");
+  if (bytes.byteLength > most) return tooLarge();
+  const sent = await record.restoreFile(id, bytes, caller, locked);
   return "sent" in sent ? json(sent) : refusal(sent);
 }
 

@@ -6,6 +6,8 @@ import type { LockedItem } from "@kipi/core";
 import { type } from "arktype";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { MAX_UPLOAD_BYTES } from "@kipi/base";
+
 import { bundleWorker } from "../../../scripts/bundle-worker.ts";
 import { Miniflare } from "../../../scripts/miniflare.ts";
 import {
@@ -77,14 +79,14 @@ function box(text: string): Box {
 }
 
 /** Seals the passport as the page does, and sends what the page sends. */
-async function lockIt(user: string, noteId = ulid(), more: object = {}) {
+async function lockIt(user: string, noteId = ulid(), more: object = {}, typed = ITEM) {
   const lock = await Lock.make();
-  const { details, scan, lockId } = await lock.seal(noteId, ITEM);
+  const { details, scan, lockId } = await lock.seal(noteId, typed);
   const wrap = await lock.wrapFor(await phone());
   const item = {
     noteId,
     kind: "passport",
-    expires: ITEM.details.expires,
+    expires: typed.details.expires,
     lockId,
     details: details.text,
     wrap: { ...wrap, box: wrap.box.text },
@@ -263,6 +265,31 @@ it("a backup carries what's locked still locked, and restored elsewhere the same
   await expect(openIt(to, noteId, await WrappingKey.from(PHONE, new Uint8Array(32).fill(9)))).rejects.toThrow(
     "operation",
   );
+});
+
+it("a scan of the largest size a file can be is locked, backed up and restored", async () => {
+  const bytes = new Uint8Array(MAX_UPLOAD_BYTES).fill(7);
+  const largest = { ...ITEM, scan: { name: "karim-passport.pdf", type: "application/pdf", bytes } };
+  const { noteId, res } = await lockIt("largest-from", ulid(), {}, largest);
+  expect(res.status).toBe(200);
+  const zip = await download(mf, "largest-from");
+  const scan = Index.assert(JSON.parse(zip.index.toString())).lock.items[0]?.scan;
+  if (!scan) throw new Error("the backup has no scan");
+  const box = new Uint8Array(zip.read(scan.in));
+  expect(box.byteLength).toBeGreaterThan(MAX_UPLOAD_BYTES);
+
+  const to = "largest-to";
+  await signed(mf, to, "/api/restore", { digest: digestOf(zip.index), seal: zip.seal });
+  const put = (path: string, body: Uint8Array) => send(mf, to, path, { method: "POST", body });
+  const sent = await put(`/api/restore/locked/${scan.digest}`, box);
+  expect(await sent.json()).toEqual({ sent: true });
+  const plain = await put(`/api/restore/files/${scan.digest}`, box);
+  expect(plain.status, "any other file is held to its own limit").toBe(413);
+  expect(await (await put("/api/restore/finish", new Uint8Array(zip.index))).json()).toMatchObject({
+    locked: 1,
+  });
+  const opened = await openIt(to, noteId, await phone());
+  expect(digestOf(opened.scan?.bytes ?? new Uint8Array())).toBe(digestOf(bytes));
 });
 
 describe("removing a passkey that opens the lock", () => {

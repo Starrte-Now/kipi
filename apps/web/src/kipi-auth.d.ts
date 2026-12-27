@@ -9,6 +9,8 @@ export interface SignedIn {
 export interface Auth {
   fresh(): Promise<void>;
   passkey(action?: string): Promise<boolean>;
+  /** Makes one more Kipi passkey on this device. False when the person didn't. */
+  addPasskey(): Promise<boolean>;
   /** Everyone signed in on this browser, and whether another account can be added to them. */
   accounts(): Promise<{ readonly list: ReadonlyArray<SignedIn>; readonly canAdd: boolean }>;
   /** Opens another one's record. Every tab follows. */

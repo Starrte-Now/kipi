@@ -1,4 +1,4 @@
-import { FileArrowUp, Key, PencilSimple, Plus } from "@phosphor-icons/react";
+import { FileArrowUp, IdentificationCard, Key, PencilSimple, Plus } from "@phosphor-icons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { useRef } from "react";
@@ -40,11 +40,18 @@ export function AddMenu({
               <small>A score, a job, a deadline</small>
             </span>
           </MenuItem>
+          <MenuItem onSelect={() => void navigate({ to: "/lock" })}>
+            <IdentificationCard size={22} aria-hidden />
+            <span className="who">
+              <b>A passport or ID</b>
+              <small>Locked with your passkey</small>
+            </span>
+          </MenuItem>
           <MenuItem onSelect={() => void navigate({ to: "/secrets", search: { add: true } })}>
             <Key size={22} aria-hidden />
             <span className="who">
-              <b>A password or ID</b>
-              <small>A passport number, a login</small>
+              <b>A password</b>
+              <small>A login, a student number</small>
             </span>
           </MenuItem>
         </MenuContent>

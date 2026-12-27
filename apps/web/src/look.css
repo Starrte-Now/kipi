@@ -2307,6 +2307,92 @@ button.danger:hover {
 :is(.type-in, .says) .answer > [aria-invalid] {
   box-shadow: inset 0 0 0 2px var(--danger);
 }
+/* Kipi's lock: a passport or an ID typed in, and its page. */
+.type-in .lock-boxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+  width: 100%;
+  max-width: 560px;
+}
+.type-in .lock-boxes .answer {
+  align-content: start;
+  min-width: 0;
+  max-width: none;
+}
+.type-in .lock-boxes [data-wide] {
+  grid-column: 1 / -1;
+}
+.type-in .lock-boxes input {
+  min-width: 0;
+}
+.lock-label {
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+.lock-scan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--bg-input);
+  font-size: 19px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.lock-scan:hover {
+  background: var(--bg-hover);
+}
+.lock-scan:has(:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.lock-scan:has([aria-invalid]) {
+  box-shadow: inset 0 0 0 2px var(--danger);
+}
+.lock-scan > span {
+  color: var(--fg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lock .decide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.type-in.lock > .decide,
+.note.lock .decide {
+  margin: 26px 0 18px;
+}
+.type-in.lock > p,
+.lock [role="alert"] {
+  max-width: 46ch;
+}
+.lock .inside dd {
+  color: var(--fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: right;
+  white-space: normal;
+}
+.lock .inside > .lock-kept {
+  flex-direction: column;
+  gap: 2px;
+}
+.lock .inside > .lock-kept dd {
+  color: var(--fg-muted);
+  font: 400 var(--small) / 1.45 var(--font);
+  text-align: left;
+}
+.lock-page {
+  margin: 24px 0;
+}
 /* Home asks first. Everything under it is there for when asking isn't quicker. */
 /* The bar's Find steps back while the page itself is one. Its room stays, so nothing in the bar moves. */
 .app:has(.home-ask) .bar .find {
@@ -2926,6 +3012,11 @@ input.figure-input {
 .art .tick {
   stroke: #1f6b3f;
   stroke-width: 6;
+}
+.art .blacked {
+  stroke: #171614;
+  stroke-width: 8;
+  stroke-linecap: butt;
 }
 .art .flap {
   stroke: #cfc8b6;

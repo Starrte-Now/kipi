@@ -29,6 +29,8 @@ export interface Bound {
 export interface ApprovalPasskey {
   readonly credentialId: string;
   readonly addedAt: number;
+  /** How a browser reaches it, so it asks for the right device. */
+  readonly transports?: ReadonlyArray<string>;
 }
 
 export interface Asker {
@@ -103,6 +105,7 @@ export const approvalPasskeys = async (db: Db, userId: string): Promise<Array<Ap
   (await rows(db, userId)).map((row) => ({
     credentialId: row.credentialId,
     addedAt: new Date(row.createdAt).getTime(),
+    transports: transportsOf(row),
   }));
 
 async function remember(db: Db, asker: Asker, challenge: string, now: number) {
@@ -509,6 +512,29 @@ export async function removePasskey(
     [asker.userId, credentialId],
   );
   return still.length > 0 ? "needsPasskey" : "missing";
+}
+
+/** The person's record, which holds each passkey's copy of the lock's key. */
+interface LockHolder {
+  dropLockWrap(credentialId: string, warned: boolean): Promise<"dropped" | "losesLock">;
+}
+
+/**
+ * Removes a passkey and its copy of the lock's key, after a check just now: without its copy, what is locked may never
+ * open again. The copy goes first. Cut short after that, the passkey is still listed, to be removed again or let back
+ * in, where a copy left without its passkey could be neither. One that isn't listed has its copy dropped all the same.
+ */
+export async function removeWithLock(
+  db: Db,
+  record: LockHolder,
+  asker: Asker,
+  { credentialId, warned }: { readonly credentialId: string; readonly warned: boolean },
+  now: number,
+): Promise<"removed" | "needsPasskey" | "missing" | "losesLock"> {
+  const at = await checkedAt(db, asker);
+  if (at === undefined || at <= now - APPROVE_MS) return "needsPasskey";
+  if ((await record.dropLockWrap(credentialId, warned)) === "losesLock") return "losesLock";
+  return removePasskey(db, asker, credentialId, now);
 }
 
 export const newPasskeyNotice = (to: string, accountURL: string) => ({

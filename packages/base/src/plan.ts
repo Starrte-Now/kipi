@@ -56,7 +56,9 @@ const countNotes = (sql: Sql) =>
   sql.all<{ n: number }>("SELECT count(*) AS n FROM notes WHERE deletedAt IS NULL")[0]?.n ?? 0;
 
 const countBytes = (sql: Sql) =>
-  sql.all<{ n: number }>("SELECT coalesce(sum(bytes), 0) AS n FROM files")[0]?.n ?? 0;
+  sql.all<{ n: number }>(
+    "SELECT (SELECT coalesce(sum(bytes), 0) FROM files) + (SELECT coalesce(sum(bytes), 0) FROM lock_items) AS n",
+  )[0]?.n ?? 0;
 
 export function planOf(sql: Sql, now: number): PlanView {
   const plan = current(sql, now);

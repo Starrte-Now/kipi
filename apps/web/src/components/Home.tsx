@@ -51,7 +51,7 @@ export function Slips({ hands }: { readonly hands: ReadonlyArray<AtHand> }) {
 const SLOTS = [
   { label: "CGPA", types: ["Education"], said: "Your degree and its grade", kind: "Education" },
   { label: "Test score", types: ["TestScore"], said: "IELTS, TOEFL, GRE", kind: "TestScore" },
-  { label: "Passport", types: ["IdDocument"], said: "Its number, and when it expires" },
+  { label: "Passport", types: ["IdDocument", "LockedDocument"], said: "Locked, so only you can open it" },
   { label: "Next deadline", types: ["Application"], said: "What you're applying to", kind: "Application" },
 ] as const;
 /** Past this many things, someone knows what Kipi is for, and an empty slot is only in the way. */
@@ -71,7 +71,7 @@ export function Slots({ items }: { readonly items: ReadonlyArray<Item> }) {
             <Link
               {...("kind" in slot
                 ? { to: "/new" as const, search: { kind: slot.kind } }
-                : { to: "/secrets" as const, search: { add: true as const } })}
+                : { to: "/lock" as const })}
             >
               <small>{slot.label}</small>
               <strong>Add</strong>

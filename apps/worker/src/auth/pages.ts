@@ -379,16 +379,66 @@ const forget = async (user) => {
   })));
 };`;
 
+/**
+ * Passkey ceremonies in the page, for Clerk's sessions and a dev one alike. `fresh` is the session's own. Everything
+ * sent of a passkey's answer goes through `json`.
+ */
+const CEREMONIES = `// One step of a ceremony with the Worker (index.ts, /account/passkeys/*).
+const ask = async (step, body) => {
+  await fresh();
+  const res = await fetch("/account/passkeys/" + step, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const answer = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(answer.error ?? "Your passkey couldn't be checked. Try again.");
+  return answer;
+};
+// The person cancelling the device's prompt is an answer, not an error.
+const prompt = (make) => make().catch((error) => { if (error?.name === "NotAllowedError") return null; throw error; });
+// WebAuthn's JSON helpers where the browser has them (Chrome 129, Safari 18.4, Firefox 119), by hand where not.
+const bytes = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+const text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
+const withIds = (list) => list?.map((credential) => ({ ...credential, id: bytes(credential.id) }));
+const creation = (options) => PublicKeyCredential.parseCreationOptionsFromJSON?.(options)
+  ?? { ...options, challenge: bytes(options.challenge), user: { ...options.user, id: bytes(options.user.id) }, excludeCredentials: withIds(options.excludeCredentials) };
+const request = (options) => PublicKeyCredential.parseRequestOptionsFromJSON?.(options)
+  ?? { ...options, challenge: bytes(options.challenge), allowCredentials: withIds(options.allowCredentials) };
+// What an extension answered never leaves the page. With the lock's, PRF, that answer is the secret that opens it.
+const json = (credential) => {
+  if (typeof credential.toJSON === "function") return { ...credential.toJSON(), clientExtensionResults: {} };
+  const { response } = credential;
+  return {
+    id: credential.id, rawId: text(credential.rawId), type: credential.type, clientExtensionResults: {},
+    response: "attestationObject" in response
+      ? { clientDataJSON: text(response.clientDataJSON), attestationObject: text(response.attestationObject), transports: response.getTransports?.() ?? [] }
+      : { clientDataJSON: text(response.clientDataJSON), authenticatorData: text(response.authenticatorData), signature: text(response.signature), ...(response.userHandle && { userHandle: text(response.userHandle) }) },
+  };
+};
+const register = async (options) => {
+  const publicKey = creation(options);
+  // Some devices can make the lock's secret only with a passkey that was asked for it when it was made.
+  publicKey.extensions = { ...publicKey.extensions, prf: {} };
+  const made = await prompt(() => navigator.credentials.create({ publicKey }));
+  if (!made) return false;
+  await ask("add", { response: json(made) });
+  return true;
+};
+const addPasskey = async () => {
+  const { options } = await ask("options", { purpose: "add" });
+  return register(options);
+};`;
+
 export function authScript(mode: {
   readonly dev: boolean;
   readonly clerk?: { key: string; frontendApi: string };
 }) {
-  const none = `{
+  const none = `(() => {
+  const fresh = async () => {};
+  ${CEREMONIES}
+  return {
     ready: Promise.resolve(),
     signedIn: async () => ${mode.dev},
-    fresh: async () => {},
+    fresh,
     passkey: async (action) => ${mode.dev ? '(await fetch("/dev/passkey", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action === undefined ? {} : { action }) })).ok' : "false"},
-    addPasskey: async () => false,
+    addPasskey: ${mode.dev ? "addPasskey" : "async () => false"},
     accounts: async () => ({ list: [], canAdd: false }),
     use: async () => false,
     leave: async () => { ${mode.dev ? 'await fetch("/dev/sign-out", { method: "POST" });' : ""} await forget(); return "/sign-in"; },
@@ -402,7 +452,8 @@ export function authScript(mode: {
       if (new URL(url, location.href).origin !== location.origin) throw new Error("A dev session can't sign an agent in. Use vp run dev:token.");
       location.replace(url);
     },
-  }`;
+  };
+  })()`;
   const clerk =
     mode.clerk &&
     `(() => {
@@ -431,44 +482,7 @@ export function authScript(mode: {
       name: user.fullName ?? "", email: user.primaryEmailAddress?.emailAddress ?? "",
     }));
     const fresh = async (force) => { await ready; await window.Clerk.session?.getToken({ skipCache: force === true }); };
-    // One step of a ceremony with the Worker (index.ts, /account/passkeys/*).
-    const ask = async (step, body) => {
-      await fresh();
-      const res = await fetch("/account/passkeys/" + step, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const answer = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(answer.error ?? "Your passkey couldn't be checked. Try again.");
-      return answer;
-    };
-    // The person cancelling the device's prompt is an answer, not an error.
-    const prompt = (make) => make().catch((error) => { if (error?.name === "NotAllowedError") return null; throw error; });
-    // WebAuthn's JSON helpers where the browser has them (Chrome 129, Safari 18.4, Firefox 119), by hand where not.
-    const bytes = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
-    const withIds = (list) => list?.map((credential) => ({ ...credential, id: bytes(credential.id) }));
-    const creation = (options) => PublicKeyCredential.parseCreationOptionsFromJSON?.(options)
-      ?? { ...options, challenge: bytes(options.challenge), user: { ...options.user, id: bytes(options.user.id) }, excludeCredentials: withIds(options.excludeCredentials) };
-    const request = (options) => PublicKeyCredential.parseRequestOptionsFromJSON?.(options)
-      ?? { ...options, challenge: bytes(options.challenge), allowCredentials: withIds(options.allowCredentials) };
-    const json = (credential) => {
-      if (typeof credential.toJSON === "function") return credential.toJSON();
-      const { response } = credential;
-      return {
-        id: credential.id, rawId: text(credential.rawId), type: credential.type, clientExtensionResults: {},
-        response: "attestationObject" in response
-          ? { clientDataJSON: text(response.clientDataJSON), attestationObject: text(response.attestationObject), transports: response.getTransports?.() ?? [] }
-          : { clientDataJSON: text(response.clientDataJSON), authenticatorData: text(response.authenticatorData), signature: text(response.signature), ...(response.userHandle && { userHandle: text(response.userHandle) }) },
-      };
-    };
-    const register = async (options) => {
-      const made = await prompt(() => navigator.credentials.create({ publicKey: creation(options) }));
-      if (!made) return false;
-      await ask("add", { response: json(made) });
-      return true;
-    };
-    const addPasskey = async () => {
-      const { options } = await ask("options", { purpose: "add" });
-      return register(options);
-    };
+${CEREMONIES}
     // A sign-in Clerk finished starts its session here.
     const finish = async (signIn) => {
       // A ticket is the first factor only: an account with a second factor signs in by email and that factor instead.

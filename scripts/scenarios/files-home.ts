@@ -6,6 +6,7 @@ import * as S from "effect/Schema";
 import type { Page } from "playwright";
 
 import type { Agent } from "./agent.ts";
+import { notPassports } from "./not-passports.ts";
 import type { Scenario } from "./scenario.ts";
 
 const PEOPLE = join(import.meta.dirname, "../../fixtures/people");
@@ -105,6 +106,7 @@ export default {
               buffer: readFileSync(join(PEOPLE, "leila/identity", PASSPORT)),
             },
           ]);
+        await notPassports(page, 1);
         await page.getByText("3 files added").waitFor();
         await page.getByRole("button", { name: `${REFERENCE} is: Letter` }).waitFor();
         await page.getByRole("button", { name: `${PASSPORT} is: Passport` }).waitFor();

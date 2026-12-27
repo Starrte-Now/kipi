@@ -404,6 +404,21 @@ export const MIGRATIONS: ReadonlyArray<ReadonlyArray<string | ((sql: Sql) => voi
     "ALTER TABLE files ADD COLUMN openedBy TEXT",
   ],
   [readWordFiles],
+  [
+    `CREATE TABLE lock_wraps (
+      credentialId TEXT PRIMARY KEY,
+      lockId TEXT NOT NULL,
+      box TEXT NOT NULL
+    ) WITHOUT ROWID`,
+    `CREATE TABLE lock_items (
+      noteId TEXT PRIMARY KEY,
+      lockId TEXT NOT NULL,
+      details TEXT NOT NULL,
+      scan TEXT,
+      scanKey TEXT,
+      bytes INTEGER NOT NULL
+    ) WITHOUT ROWID`,
+  ],
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

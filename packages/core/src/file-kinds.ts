@@ -1,3 +1,5 @@
+import type { LockedKind } from "./lock.ts";
+
 /** What a file can be, as the record keeps it. A person can also type a word of their own. */
 export type FileKind =
   | "passport"
@@ -30,6 +32,24 @@ const HINTS: ReadonlyArray<readonly [FileKind, RegExp]> = [
 /** What a file's name says it is. The first hint wins, so a name that could be an ID is taken for one. */
 export const likelyKind = (name: string): FileKind | undefined =>
   HINTS.find(([, pattern]) => pattern.test(name))?.[0];
+
+const ID_WORD = /(?<!\p{L})(?:n?ids?|identification)(?!\p{L})/iu;
+
+/**
+ * Which of the two the lock takes a file's name suggests, if either. It takes more names than `likelyKind`, whose
+ * answer files a document away: here a wrong guess costs one press, and a missed one sends a passport unlocked.
+ */
+export function namesIdentity(name: string): LockedKind | undefined {
+  const plain = name.normalize("NFKC");
+  const likely = likelyKind(plain);
+  if (likely === "passport" || likely === "national-id") return likely;
+  const words = plain
+    .replace(/\.\w{1,5}$/, "")
+    // "MyNationalID" and "IDFront" are words written together.
+    .replaceAll(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
+    .replaceAll(/(\p{Lu})(\p{Lu}\p{Ll}{2})/gu, "$1 $2");
+  return ID_WORD.test(words) ? "national-id" : undefined;
+}
 
 const VAULT_KIND =
   /(?:^|-)(?:passports?|visas?|n?ids?|identity|identities|identification|permits?|residen(?:ce|cy|t)|driv(?:ing|er|ers)-licen[cs]es?|bank|(?:account|card|financial)-statements?)(?:-|$)/;

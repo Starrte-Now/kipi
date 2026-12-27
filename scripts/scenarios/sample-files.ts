@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import type { Locator, Page } from "playwright";
 
+import { notPassports } from "./not-passports.ts";
 import type { Scenario } from "./scenario.ts";
 
 const PEOPLE = join(import.meta.dirname, "../../fixtures/people");
@@ -28,6 +29,8 @@ const noFiles = (view: Locator) =>
 async function add(page: Page, path: string) {
   await page.goto(new URL("/", page.url()).href);
   await page.locator('input[type="file"]').first().setInputFiles(join(PEOPLE, path));
+  await page.waitForURL(/\/(?:lock\?.*|n\/[0-9A-HJKMNP-TV-Z]{26})$/);
+  if (new URL(page.url()).pathname === "/lock") await notPassports(page, 1);
   await page.waitForURL(/\/n\/[0-9A-HJKMNP-TV-Z]{26}$/);
 }
 

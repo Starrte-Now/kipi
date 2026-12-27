@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { isVaultKind, likelyKind, namesPrivate } from "./file-kinds.ts";
+import { isVaultKind, likelyKind, namesIdentity, namesPrivate } from "./file-kinds.ts";
 
 it.each([
   "passport",
@@ -59,3 +59,30 @@ it("reads a driving licence as an ID and a statement of purpose as no bank state
   expect(likelyKind("statement-of-purpose.pdf")).toBeUndefined();
   expect(likelyKind("statement march.pdf")).toBe("bank-statement");
 });
+
+it.each([
+  ["Passport scan.pdf", "passport"],
+  ["boarding_pass_passport.pdf", "passport"],
+  ["パスポート.jpg".normalize("NFD"), "passport"],
+  ["national-id.pdf", "national-id"],
+  ["ID.pdf", "national-id"],
+  ["my ID (2).jpg", "national-id"],
+  ["MyNationalID.png", "national-id"],
+  ["IDFront2.png", "national-id"],
+  ["both IDs.pdf", "national-id"],
+  ["nid1.jpg", "national-id"],
+  ["Identification.pdf", "national-id"],
+  ["student_id_card.jpg", "national-id"],
+  ["residence permit.pdf", "national-id"],
+])("takes %s for a %s the lock is offered for", (name, kind) => expect(namesIdentity(name)).toBe(kind));
+
+it.each([
+  "video.mp4",
+  "ideas.pdf",
+  "grid.png",
+  "David.jpg",
+  "Idea.pdf",
+  "midterm.pdf",
+  "COVID test.pdf",
+  "visa.pdf",
+])("sees no passport or ID in the name %s", (name) => expect(namesIdentity(name)).toBeUndefined());

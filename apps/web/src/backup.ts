@@ -76,6 +76,11 @@ const Index = type("string.json.parse").to({
   notes: type({ deletedAt: "number | null" }).array(),
   versions: "unknown[]",
   files: type({ id: /^[0-9a-f]{64}$/, digest: "string", bytes: "number", in: "string" }).array(),
+  "lock?": {
+    items: type({
+      scan: type({ digest: /^[0-9a-f]{64}$/, bytes: "number", in: "string" }).or("null"),
+    }).array(),
+  },
   left: { secrets: "string[]", proposals: "number", missing: "string[]" },
 });
 
@@ -85,6 +90,8 @@ export interface OpenBackup {
   readonly versions: number;
   readonly files: number;
   readonly bytes: number;
+  /** Passports and IDs in Kipi's lock, still locked in here. */
+  readonly locked: number;
   readonly secrets: ReadonlyArray<string>;
   /** Files the backup was made without, or whose place in the zip is empty now. */
   readonly missing: ReadonlyArray<string>;
@@ -93,6 +100,8 @@ export interface OpenBackup {
   readonly seal: string;
   readonly each: ReadonlyArray<{
     readonly id: string;
+    /** A locked scan's box goes back as it is, by a way of its own. */
+    readonly part: "files" | "locked";
     readonly name: string;
     readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
   }>;
@@ -114,13 +123,19 @@ export async function openBackup(file: Blob): Promise<OpenBackup> {
   const read = Index(new TextDecoder().decode(index));
   if (read instanceof type.errors) throw new NotABackup("This backup is damaged: its index can't be read.");
   const seal = entries.get(`${folder}${SEAL}`);
-  const lost = read.files.filter((one) => !entries.has(folder + one.in));
+  const locked = read.lock?.items ?? [];
+  const parts = [
+    ...read.files.map((one) => ({ ...one, part: "files" as const })),
+    ...locked.flatMap(({ scan }) => (scan ? [{ ...scan, id: scan.digest, part: "locked" as const }] : [])),
+  ];
+  const lost = parts.filter((one) => !entries.has(folder + one.in));
   return {
     at: read.at,
     notes: read.notes.filter(({ deletedAt }) => deletedAt === null).length,
     versions: read.versions.length,
     files: read.files.length,
     bytes: read.files.reduce((sum, { bytes }) => sum + bytes, 0),
+    locked: locked.length,
     secrets: read.left.secrets,
     missing: [...read.left.missing, ...lost.map((one) => one.in)],
     index,
@@ -131,13 +146,14 @@ export async function openBackup(file: Blob): Promise<OpenBackup> {
           .trim()
           .slice(0, 200)
       : "",
-    each: read.files.flatMap((one) => {
+    each: parts.flatMap((one) => {
       const where = entries.get(folder + one.in);
       if (!where) return [];
       const name = one.in.split("/").at(-1) ?? one.in;
       return [
         {
           id: one.id,
+          part: one.part,
           name,
           read: async () => {
             const bytes = await bytesOf(file, where);
@@ -175,6 +191,7 @@ const View = type({
   versions: "number",
   files: "number",
   bytes: "number",
+  locked: "number",
   secrets: "string[]",
   proposals: "number",
   empty: "boolean",
@@ -193,6 +210,7 @@ const Restored = type({
   notes: "number",
   versions: "number",
   files: "number",
+  locked: "number",
   unchecked: "number",
   secrets: "string[]",
 });
@@ -227,7 +245,11 @@ export async function restore(
     }
     let left = RETRIES;
     for (;;) {
-      const answer = await ask(`/api/restore/files/${file.id}`, { method: "POST", body: bytes, signal });
+      const answer = await ask(`/api/restore/${file.part}/${file.id}`, {
+        method: "POST",
+        body: bytes,
+        signal,
+      });
       if (answer.kind === "ok") break;
       if (stopped()) return "stopped";
       if (answer.kind === "refused" && answer.status < 500)

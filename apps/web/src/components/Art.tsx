@@ -1,5 +1,5 @@
 /** Kipi's own things, drawn for the pages that have nothing else to show: a sheet, an envelope, a folder. */
-export type Drawing = "checked" | "gone" | "sealed" | "empty";
+export type Drawing = "checked" | "gone" | "sealed" | "empty" | "locked";
 
 const SHEET = "M34 16h68l24 24v96a4 4 0 0 1-4 4H34a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4z";
 
@@ -38,6 +38,16 @@ export function Art({ of }: { readonly of: Drawing }) {
               d="M16 50a34 34 0 1 0 68 0a34 34 0 1 0-68 0zM32.5 37a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM45.5 37a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM58.5 37a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM32.5 50a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM45.5 50a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM32.5 63a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM56.5 63a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0z"
             />
           </g>
+        </g>
+      )}
+      {of === "locked" && (
+        <g transform="rotate(-3 78 78)">
+          <rect className="sheet" x="10" y="30" width="136" height="96" rx="8" />
+          <rect className="fold" x="22" y="44" width="34" height="42" rx="3" />
+          <circle className="seal" cx="39" cy="58" r="7" />
+          <path className="seal" d="M27 86v-4a12 12 0 0 1 24 0v4z" />
+          <path className="line" pathLength={1} d="M68 50h44M68 62h64M68 74h30M24 102h108M24 112h108" />
+          <path className="blacked" pathLength={1} d="M70 85h52" />
         </g>
       )}
       {of === "empty" && (

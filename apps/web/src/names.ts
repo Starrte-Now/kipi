@@ -80,6 +80,7 @@ const GROUPS: Readonly<Record<string, string>> = {
   Certificate: "Certificates",
   Document: "Documents",
   IdDocument: "IDs",
+  LockedDocument: "Locked IDs",
   Person: "People",
   Profile: "Profiles",
   Letter: "Letters",
@@ -111,6 +112,7 @@ const ORDER = [
   "Fact",
   "Document",
   "IdDocument",
+  "LockedDocument",
   "Letter",
   "Person",
   "Profile",
@@ -127,6 +129,7 @@ const NAMES: Readonly<Record<string, string>> = {
   Role: "job",
   Education: "degree",
   IdDocument: "ID",
+  LockedDocument: "locked ID",
   Fact: "note",
 };
 /** One of a kind, in the middle of a sentence: a new job, a new test score. */

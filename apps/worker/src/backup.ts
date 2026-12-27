@@ -24,19 +24,29 @@ export function isSealed(secret: string, digest: string, seal: string): boolean 
 export const restoreHash = (digest: string) =>
   createHash("sha256").update(`kipi-restore:${digest}`).digest("base64url");
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (title: string, lines: ReadonlyArray<string>) =>
   lines.length === 0 ? "" : `\n${title}\n${lines.map((line) => `- ${line}\n`).join("")}`;
 
-function readme({ at, notes, versions, files, left }: BackupDraft): string {
+function readme({ at, notes, versions, files, lock, left }: BackupDraft): string {
+  const locked = lock?.items.length ?? 0;
   const live = notes.filter(({ deletedAt }) => deletedAt === null).length;
   return `Kipi backup, ${new Date(at).toISOString().slice(0, 10)}
 
-This file is not encrypted. It holds everything below, passports and grades included. Keep it somewhere private.
+This file is not encrypted. It holds everything below, passports and grades included. Keep it somewhere private.${
+    locked === 0
+      ? ""
+      : "\nWhat's in Kipi's lock is still locked in here: only your passkey opens it, in Kipi."
+  }
 
 notes/             ${plural(live, "note")}, as markdown you can open anywhere
 files/             ${plural(files.length, "file")}, as uploaded
-${INDEX}   everything Kipi needs to restore it, with ${plural(versions.length, "earlier version")}
+${
+  locked === 0
+    ? ""
+    : `locked/            ${plural(locked, "passport or ID", "passports and IDs")}, still locked
+`
+}${INDEX}   everything Kipi needs to restore it, with ${plural(versions.length, "earlier version")}
 ${SEAL}   Kipi's mark that ${INDEX} is as it wrote it
 
 To restore: open Backup in an empty Kipi and choose this zip. Changing notes/ or files/ doesn't change what comes back.
@@ -47,11 +57,15 @@ ${list("Not in this backup: saved passwords and numbers. Save these again after 
   }${list("MISSING. Kipi couldn't find these files, so they aren't here:", left.missing)}`;
 }
 
-/** Everything in the zip. `open` reads one file's bytes at a time, and the index comes last, once each is known. */
+/**
+ * Everything in the zip. `open` reads one file's bytes at a time, and the index comes last, once each is known.
+ * `openBox` reads a locked scan's box, which goes in as it is.
+ */
 export async function* contents(
   draft: BackupDraft,
   secret: string,
   open: (id: string) => Promise<Uint8Array | undefined>,
+  openBox: (digest: string) => Promise<Uint8Array | undefined>,
 ): AsyncGenerator<ZipFile> {
   const text = new TextEncoder();
   yield { name: "README.txt", bytes: text.encode(readme(draft)) };
@@ -65,6 +79,12 @@ export async function* contents(
     if (bytes === undefined) throw new Error(`the file ${file.id} went while the backup was made`);
     files.push({ ...file, digest: digestOf(bytes) });
     yield { name: file.in, bytes };
+  }
+  for (const { scan } of draft.lock?.items ?? []) {
+    if (scan === null) continue;
+    const bytes = await openBox(scan.digest);
+    if (bytes === undefined) throw new Error("a locked scan went while the backup was made");
+    yield { name: scan.in, bytes };
   }
   const index = text.encode(JSON.stringify({ ...draft, files } satisfies Backup));
   yield { name: INDEX, bytes: index };

@@ -33,6 +33,23 @@ const index = JSON.stringify({
   ],
   left: { secrets: ["portal.tum"], proposals: 2, missing: [] },
 });
+const BOX = "a box nobody here opens";
+const LOCKED = {
+  ...JSON.parse(index),
+  lock: {
+    wraps: [],
+    items: [
+      {
+        scan: {
+          digest: createHash("sha256").update(BOX).digest("hex"),
+          bytes: BOX.length,
+          in: "locked/n.box",
+        },
+      },
+      { scan: null },
+    ],
+  },
+};
 const FILES = {
   "README.txt": "hi",
   "files/documents/zeugnis-ü.pdf": PDF,
@@ -89,7 +106,7 @@ describe("opening a backup on the device", () => {
   });
 });
 
-const DONE = { notes: 1, versions: 3, files: 1, unchecked: 0, secrets: [] };
+const DONE = { notes: 1, versions: 3, files: 1, locked: 0, unchecked: 0, secrets: [] };
 const asks = () => Response.json({ needsApproval: true, challenge: "c" }, { status: 409 });
 const calls = () => vi.mocked(api).mock.calls.map(([path]) => path);
 
@@ -110,6 +127,19 @@ describe("sending a backup", () => {
     expect(await run()).toEqual(DONE);
     expect(calls()).toEqual(["/api/restore", "/api/restore", FILE, FILE, "/api/restore/finish"]);
     expect(vi.mocked(api).mock.calls[1]?.[1]?.body).toContain('"challenge":"c"');
+  });
+
+  it("sends a locked scan's box as it is, apart from the files", async () => {
+    vi.mocked(api)
+      .mockResolvedValueOnce(Response.json({ sent: ["a".repeat(64)] }))
+      .mockResolvedValueOnce(Response.json({ sent: true }))
+      .mockResolvedValueOnce(Response.json({ ...DONE, locked: 2 }));
+    const files = { ...FILES, "locked/n.box": BOX, "kipi-backup.json": JSON.stringify(LOCKED) };
+    expect((await openBackup(blob(zipped(files)))).locked).toBe(2);
+    expect(await run(files)).toMatchObject({ locked: 2 });
+    const [, sent] = vi.mocked(api).mock.calls;
+    expect(sent?.[0]).toBe(`/api/restore/locked/${createHash("sha256").update(BOX).digest("hex")}`);
+    expect(sent?.[1]?.body).toEqual(new TextEncoder().encode(BOX));
   });
 
   it("goes on from what already arrived, with no second passkey", async () => {

@@ -17,6 +17,7 @@ import { DeletedLink } from "./DeleteNote.tsx";
 import { CheckProfiles, NoteDrift } from "./Drift.tsx";
 import { DOCUMENT_DETAILS, FieldForm } from "./FieldForm.tsx";
 import { FileFacts, FileView, KindForm, ShareForm, showable } from "./FilePane.tsx";
+import { LockedNote } from "./Locked.tsx";
 import { useNoteActions } from "./NoteActions.tsx";
 import { NoteState } from "./NoteState.tsx";
 import { Say } from "./Say.tsx";
@@ -141,6 +142,16 @@ export function NotePane({
   } catch (error) {
     return <p className="empty error">This note's front-matter can't be read: {String(error)}</p>;
   }
+  if (data["type"] === "LockedDocument")
+    return (
+      <LockedNote
+        client={client}
+        noteId={noteId}
+        data={data}
+        online={status === "live"}
+        {...(onDeleted && { onDeleted })}
+      />
+    );
   const readOnly = remote.class === "sensitive" && status !== "live";
   const file = fileOf(files, remote.path, data["file"]);
   const title = nameOf(typeof data["title"] === "string" ? data["title"] : remote.path, file);

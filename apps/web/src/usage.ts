@@ -41,6 +41,7 @@ const PAGES = new Set([
   "review",
   "questions",
   "secrets",
+  "lock",
   "emails",
   "settings",
   "new",

@@ -161,6 +161,7 @@ interface PasskeyBody {
   readonly action?: unknown;
   readonly response?: unknown;
   readonly credentialId?: unknown;
+  readonly losesLock?: unknown;
 }
 
 const isPasskeyBody = (input: unknown): input is PasskeyBody =>
@@ -222,7 +223,19 @@ async function servePasskeys(
   const credentialId = body.credentialId;
   if (typeof credentialId !== "string" || credentialId.length > passkeys.ID_LENGTH)
     return answer({ error: "Say which passkey to remove." }, 400);
-  const removed = await passkeys.removePasskey(pool, who, credentialId, now);
+  const record = recordById(env, person.baseId);
+  if (!record) return answer({ error: "Not found" }, 404);
+  const warned = body.losesLock === true;
+  const removed = await passkeys.removeWithLock(pool, record, who, { credentialId, warned }, now);
+  if (removed === "losesLock")
+    return answer(
+      {
+        losesLock: true,
+        error:
+          "This is the only passkey that opens your lock. Without it nobody can open what you locked, Kipi included.",
+      },
+      409,
+    );
   if (removed === "needsPasskey")
     return answer({ needsPasskey: true, error: "Confirm with your passkey to remove this one." }, 403);
   return answer({ removed: removed === "removed" });
@@ -294,6 +307,10 @@ const siteSession =
           const { approvalOf } = await import("./auth/approval-passkeys.ts");
           const bound = { baseId: person.baseId, action };
           return withDb(env, ctx, (db) => approvalOf(db, person.who, bound, Date.now(), heldFor));
+        },
+        passkeys: async () => {
+          const { approvalPasskeys } = await import("./auth/approval-passkeys.ts");
+          return withDb(env, ctx, (db) => approvalPasskeys(db, person.who.userId));
         },
         // Its own connection too, and only for the routes that ask.
         usage: usageIn({

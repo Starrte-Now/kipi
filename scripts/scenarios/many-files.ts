@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { notPassports } from "./not-passports.ts";
 import type { Scenario } from "./scenario.ts";
 
 const LEILA = join(import.meta.dirname, "../../fixtures/people/leila");
@@ -16,6 +17,7 @@ export default {
       name: "she adds a pile of files at once, and the one that can't be added says why",
       run: async (page) => {
         await page.locator('input[type="file"]').first().setInputFiles(papers);
+        await notPassports(page, readdirSync(join(LEILA, "identity")).length);
         await page.waitForURL((url) => url.pathname === "/files");
         await page.getByText(`${papers.length} files added`).waitFor();
         await page

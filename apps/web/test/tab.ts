@@ -1,4 +1,5 @@
 import { parseManifest } from "@kipi/core";
+import type { ClientMessage } from "@kipi/core";
 import { emptyState, SyncClient } from "@kipi/sync";
 
 import manifestYaml from "../../../fixtures/nadia/okf-base.yaml?raw";
@@ -19,13 +20,16 @@ export const IELTS_2026 = {
 
 type Note = typeof IELTS_2025;
 
-export function tab(...notes: ReadonlyArray<Note>) {
+export const tab = (...notes: ReadonlyArray<Note>) => tabTo(() => {}, ...notes);
+
+/** A tab whose changes go to a server the test plays. */
+export function tabTo(send: (message: ClientMessage) => void, ...notes: ReadonlyArray<Note>) {
   const state = emptyState("tab");
   for (const note of notes)
     state.remote.set(note.id, { rev: 3, path: note.path, raw: note.raw, class: "normal" });
   state.cursor = 10;
   const client = new SyncClient(state, {
-    send: () => {},
+    send,
     newClientId: () => "tab-2",
     schemaVersion: 0,
     appVersion: "test",

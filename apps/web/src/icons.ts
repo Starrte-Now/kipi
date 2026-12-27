@@ -60,6 +60,7 @@ const KINDS: ReadonlyMap<string, Icon> = new Map([
   ["Talk", Microphone],
   ["Document", FileText],
   ["IdDocument", IdentificationCard],
+  ["LockedDocument", IdentificationCard],
   ["Letter", Envelope],
   ["Person", User],
   ["Profile", UserCircle],

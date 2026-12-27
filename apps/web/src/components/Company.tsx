@@ -1,4 +1,4 @@
-import { headline } from "@kipi/core";
+import { headline, namesIdentity } from "@kipi/core";
 import type { Fields } from "@kipi/core";
 import { Link, useLocation } from "@tanstack/react-router";
 import { toast } from "../toast.tsx";
@@ -6,19 +6,19 @@ import { useId, useRef, useState } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 
 import {
+  addFileTo,
   addNote,
   approveWaiting,
-  companyPath,
   decideProposal,
   declineWaiting,
   saveYou,
   useCompany,
 } from "../companies.ts";
 import type { CompanyNote, CompanyRecord, Done, Landed, YouChange } from "../companies.ts";
-import { decodeResponse, errorOf, uploadedOf } from "../decode.ts";
 import type { ProposalItem, Waiting } from "../decode.ts";
 import { typeLabel, typeSpec } from "../fields.ts";
-import { api, useRecord } from "../record.ts";
+import { useRecord } from "../record.ts";
+import { useOfferLock } from "./AddFile.tsx";
 import { ApproveButton, Plan } from "./Approval.tsx";
 import { CompanyField, filled, textOf, typedFields } from "./CompanyFields.tsx";
 import { CompanyReminders } from "./CompanyReminders.tsx";
@@ -198,24 +198,15 @@ function AddForm({
 function Upload({ company, reload }: { readonly company: CompanyRecord; readonly reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const offerLock = useOfferLock();
   const upload = async (file: File) => {
+    if (namesIdentity(file.name)) return offerLock([file], company.view);
     setBusy(true);
     setError(undefined);
-    const res = await api(companyPath(company.view.id, "/record/files"), {
-      method: "POST",
-      headers: {
-        "content-type": file.type || "application/octet-stream",
-        "x-file-name": encodeURIComponent(file.name),
-      },
-      body: file,
-    }).catch(() => undefined);
-    const answer = res && (await decodeResponse(res, uploadedOf));
+    const added = await addFileTo(company.view, file);
     setBusy(false);
-    if (answer?.kind !== "ok")
-      return setError(
-        answer ? errorOf(answer, "The upload failed.") : "You're offline, so nothing was added.",
-      );
-    toast.success(company.view.role === "owner" ? `Added to ${company.view.name}` : "Sent to the owners");
+    if ("error" in added) return setError(added.error);
+    toast.success(added.value);
     reload();
   };
   return (

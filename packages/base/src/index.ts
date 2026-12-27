@@ -204,6 +204,18 @@ export {
   type Snapshot,
 } from "./links.ts";
 export {
+  addWrap,
+  dropWrap,
+  isLockedScan,
+  keepLocked,
+  lockedItem,
+  lockWraps,
+  refuseLock,
+  scanName,
+  type LockWrap,
+  type NewLocked,
+} from "./lock.ts";
+export {
   draftRendering,
   PACKET_BYTES,
   packetOf,

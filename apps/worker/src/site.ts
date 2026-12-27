@@ -1,9 +1,10 @@
 import { isEmail, isLevel, isScope, MAX_UPLOAD_BYTES, validSelection } from "@kipi/base";
 import type { FileToken, Signature, NeedsApproval } from "@kipi/base";
 import { type } from "arktype";
-import { EXTENSION_ORIGIN, isFields, isPlanItem, isYamlValue } from "@kipi/core";
+import { EXTENSION_ORIGIN, isFields, isPlanItem, isYamlValue, LOCKED_KINDS } from "@kipi/core";
 import type { Refusal as ApiRefusal } from "@kipi/core";
 
+import type { ApprovalPasskey } from "./auth/approval-passkeys.ts";
 import { ACTION_LENGTH } from "./auth/identity.ts";
 import type { Checked } from "./auth/identity.ts";
 import type { Caller, Signed } from "./base.ts";
@@ -19,6 +20,8 @@ export type Session = () => Promise<
       readonly baseId: string;
       checked(): Promise<Checked>;
       approval(action: string, heldFor?: number): Promise<Signature | undefined>;
+      /** The person's own Kipi passkeys, for the lock to be opened with. */
+      passkeys(): Promise<ReadonlyArray<ApprovalPasskey>>;
       /** Where "Help improve Kipi" events are kept (usage.ts). */
       readonly usage: Usage;
       /** Who the record takes this for: the person, unless it is a company's. */
@@ -69,8 +72,8 @@ interface RequestFields {
   readonly value?: unknown;
 }
 
-/** The routes sent a file or a backup's index as it is, and not JSON to read here. */
-const SENDS_BYTES = /^\/api\/(?:files|restore\/(?:files\/[^/]+|finish))$/;
+/** The routes sent a file, a box or a backup's index as it is, and not JSON to read here. */
+const SENDS_BYTES = /^\/api\/(?:files|lock\/items|restore\/(?:(?:files|locked)\/[^/]+|finish))$/;
 
 const isRequestFields = (input: unknown): input is RequestFields =>
   typeof input === "object" && input !== null && !Array.isArray(input);
@@ -390,6 +393,8 @@ export async function serveApi(
   }
   if (pathname === "/api/secrets" || pathname.startsWith("/api/fills"))
     return serveSecrets(request, body, record, caller, signedFor);
+  if (pathname === "/api/lock" || pathname.startsWith("/api/lock/"))
+    return serveLock(request, body, record, caller, () => person.passkeys());
   if (pathname === "/api/files/find" && post) {
     if (typeof body.text !== "string") return failed(400, "Say what to look for.");
     const { passkey } = await person.checked();
@@ -522,6 +527,82 @@ async function serveSecrets(
     );
   if ("status" in released || "error" in released) return refusal(released);
   return json(released);
+}
+
+const BoxText = type(/^[\w-]{38,8000}$/);
+const CredentialId = type(/^[\w-]{1,1364}$/);
+const LockId = type(/^[0-9a-f-]{36}$/);
+const Wrap = type({ "+": "reject", credentialId: CredentialId, lockId: LockId, box: BoxText });
+/**
+ * All that is ever sent of a locked item, in a header beside its scan's box: the box of what was typed, and the two
+ * things Kipi may know. Anything more is refused.
+ */
+const NewItem = type("string.json.parse").to({
+  "+": "reject",
+  noteId: ULID,
+  kind: type.enumerated(...LOCKED_KINDS),
+  expires: "string == 10 | null",
+  lockId: LockId,
+  details: BoxText,
+  wrap: Wrap.or("null"),
+});
+/** A scan's box is its bytes with a label, a nonce and a tag around them. */
+const BOX_BYTES = MAX_UPLOAD_BYTES + 4096;
+const NOT_YOURS = "That passkey isn't one of your Kipi passkeys.";
+
+/**
+ * Kipi's lock (packages/core/src/lock.ts). Its boxes come from the person's own page and go back only there: nothing
+ * here opens one, and no refusal repeats what was sent.
+ */
+async function serveLock(
+  request: Request,
+  body: RequestFields,
+  record: ReturnType<Env["BASE"]["get"]>,
+  caller: Caller,
+  passkeys: () => Promise<ReadonlyArray<ApprovalPasskey>>,
+): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  const post = request.method === "POST";
+  const isTheirs = async (credentialId: string) =>
+    (await passkeys()).some((passkey) => passkey.credentialId === credentialId);
+  if (pathname === "/api/lock" && !post) {
+    const [lock, own] = await Promise.all([record.lock(caller), passkeys()]);
+    return "status" in lock ? refusal(lock) : json({ ...lock, passkeys: own });
+  }
+  if (pathname === "/api/lock/wraps" && post) {
+    const wrap = Wrap(body);
+    if (wrap instanceof type.errors) return failed(400, "Reload Kipi, then try that again.");
+    if (!(await isTheirs(wrap.credentialId))) return failed(403, NOT_YOURS);
+    const added = await record.addLockWrap(wrap, caller);
+    return "added" in added ? json(added) : refusal(added);
+  }
+  if (pathname === "/api/lock/items" && post) {
+    if (Number(request.headers.get("content-length") ?? 0) > BOX_BYTES) return tooLarge();
+    const item = NewItem(request.headers.get("x-lock-item") ?? "");
+    if (item instanceof type.errors) return failed(400, "Reload Kipi, then add this again.");
+    const scan = new Uint8Array(await request.arrayBuffer());
+    if (scan.byteLength > BOX_BYTES) return tooLarge();
+    if (item.wrap && !(await isTheirs(item.wrap.credentialId))) return failed(403, NOT_YOURS);
+    const kept = await record.keepLocked(item, scan.byteLength === 0 ? null : scan, caller);
+    return "noteId" in kept ? json(kept) : refusal(kept);
+  }
+  const [, noteId, part] = /^\/api\/lock\/items\/([0-9A-HJKMNP-TV-Z]{26})(\/scan)?$/.exec(pathname) ?? [];
+  if (noteId === undefined || post) return failed(404, "Not found");
+  if (part === undefined) {
+    const item = await record.lockedItem(noteId, caller);
+    if (!item) return failed(404, "There's nothing locked here.");
+    return "status" in item ? refusal(item) : json(item);
+  }
+  const scan = await record.lockedScan(noteId, caller);
+  if (!scan) return failed(404, "There's no photo page here.");
+  if ("status" in scan) return refusal(scan);
+  return new Response(scan, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
 }
 
 async function saveNote(
@@ -730,12 +811,14 @@ async function serveBackup(
     const restored = await record.finishRestore(index, caller);
     return "status" in restored || "error" in restored ? refusal(restored) : json(restored);
   }
-  const id = /^\/api\/restore\/files\/([0-9a-f]{64})$/.exec(pathname)?.[1];
+  const [, part, id] = /^\/api\/restore\/(files|locked)\/([0-9a-f]{64})$/.exec(pathname) ?? [];
   if (id === undefined) return failed(404, "Not found");
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_UPLOAD_BYTES) return tooLarge();
+  const locked = part === "locked";
+  const most = locked ? BOX_BYTES : MAX_UPLOAD_BYTES;
+  if (Number(request.headers.get("content-length") ?? 0) > most) return tooLarge();
   const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength > MAX_UPLOAD_BYTES) return tooLarge();
-  const sent = await record.restoreFile(id, bytes, caller);
+  if (bytes.byteLength > most) return tooLarge();
+  const sent = await record.restoreFile(id, bytes, caller, locked);
   return "sent" in sent ? json(sent) : refusal(sent);
 }
 

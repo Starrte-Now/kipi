@@ -28,6 +28,7 @@ function signedIn(list: ReadonlyArray<SignedIn>, canAdd = true) {
   globalThis.kipiAuth = {
     fresh: async () => {},
     passkey: async () => false,
+    addPasskey: async () => false,
     accounts: async () => ({ list, canAdd }),
     use,
     leave,

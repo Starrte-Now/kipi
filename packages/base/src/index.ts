@@ -210,7 +210,6 @@ export {
   keepLocked,
   lockedItem,
   lockWraps,
-  opensAlone,
   refuseLock,
   scanName,
   type LockWrap,

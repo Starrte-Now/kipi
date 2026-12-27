@@ -18,7 +18,6 @@ import {
   signInPasskey,
   registrationOf,
   removePasskey,
-  removeWithLock,
   standInApproval,
 } from "./approval-passkeys.ts";
 import type { Asker, Bound } from "./approval-passkeys.ts";
@@ -34,18 +33,6 @@ const NADIA: Asker = { userId: "user_nadia", sessionId: "sess_nadia" };
 const OMAR: Asker = { userId: "user_omar", sessionId: "sess_omar" };
 
 const db = testPostgres();
-
-/** A record's side of the lock: which passkeys have a copy of its key, and whether one would be the last. */
-const holding = (...ids: Array<string>) => {
-  const wraps = new Set(ids);
-  return {
-    wraps,
-    opensLockAlone: async (id: string) => wraps.size === 1 && wraps.has(id),
-    dropLockWrap: async (id: string) => {
-      wraps.delete(id);
-    },
-  };
-};
 
 const registration = (body: unknown) => {
   const parsed = registrationOf(structuredClone(body));
@@ -189,59 +176,6 @@ describe("a Kipi passkey", () => {
     expect(await removePasskey(db, NADIA, phone.id, NOW)).toBe("removed");
     expect(await approvalPasskeys(db, NADIA.userId)).toEqual([]);
     expect(await checkOptions(db, NADIA, ORIGIN, NOW)).toBeUndefined();
-  });
-
-  describe("a passkey that opens the person's lock", () => {
-    it("loses its copy of the lock's key with it, and only once it's really removed", async () => {
-      const phone = await maturePhone();
-      const { device: laptop } = await add({ ...NADIA, sessionId: "sess_laptop" });
-      const lock = holding(phone.id, laptop.id);
-      const remove = () => removeWithLock(db, lock, NADIA, { credentialId: laptop.id, warned: false }, NOW);
-      expect(await remove()).toBe("needsPasskey");
-      expect([...lock.wraps]).toEqual([phone.id, laptop.id]);
-      expect(await sign(NADIA, phone)).toEqual({ checked: true });
-      expect(await remove()).toBe("removed");
-      expect([...lock.wraps]).toEqual([phone.id]);
-    });
-
-    it("isn't removed as the last one until the person has been told", async () => {
-      const phone = await maturePhone();
-      const lock = holding(phone.id);
-      expect(await sign(NADIA, phone)).toEqual({ checked: true });
-      const remove = (warned: boolean) =>
-        removeWithLock(db, lock, NADIA, { credentialId: phone.id, warned }, NOW);
-      expect(await remove(false)).toBe("losesLock");
-      expect(await approvalPasskeys(db, NADIA.userId)).toHaveLength(1);
-      expect([...lock.wraps]).toEqual([phone.id]);
-      expect(await remove(true)).toBe("removed");
-      expect([...lock.wraps]).toEqual([]);
-    });
-
-    it("has its copy dropped by a second try when the first was cut short", async () => {
-      const phone = await maturePhone();
-      const { device: laptop } = await add({ ...NADIA, sessionId: "sess_laptop" });
-      const lock = holding(phone.id, laptop.id);
-      expect(await sign(NADIA, phone)).toEqual({ checked: true });
-      expect(await removePasskey(db, NADIA, phone.id, NOW)).toBe("removed");
-      const again = () => removeWithLock(db, lock, NADIA, { credentialId: phone.id, warned: false }, NOW);
-      expect(await again(), "the removed one's own check no longer counts").toBe("needsPasskey");
-      expect(await sign(NADIA, laptop)).toEqual({ checked: true });
-      expect(await again()).toBe("missing");
-      expect([...lock.wraps]).toEqual([laptop.id]);
-    });
-
-    it("keeps its copy when the passkey isn't listed and nobody checked one just now", async () => {
-      const phone = await maturePhone();
-      const lock = holding("restored");
-      const remove = (now = NOW) =>
-        removeWithLock(db, lock, NADIA, { credentialId: "restored", warned: true }, now);
-      expect(await remove()).toBe("needsPasskey");
-      expect([...lock.wraps]).toEqual(["restored"]);
-      expect(await sign(NADIA, phone)).toEqual({ checked: true });
-      expect(await remove(NOW + HOUR)).toBe("needsPasskey");
-      expect(await remove()).toBe("missing");
-      expect([...lock.wraps]).toEqual([]);
-    });
   });
 
   it("takes each challenge once, from the session it was handed to, for five minutes", async () => {

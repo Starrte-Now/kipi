@@ -146,7 +146,7 @@ export function addWrap(
 }
 
 /** Whether taking this passkey away leaves something locked that nobody could open. */
-export const opensAlone = (sql: Sql, credentialId: string): boolean =>
+const opensAlone = (sql: Sql, credentialId: string): boolean =>
   sql.all(
     `SELECT 1 FROM lock_wraps mine WHERE credentialId = ?
        AND NOT EXISTS (SELECT 1 FROM lock_wraps other WHERE other.credentialId != mine.credentialId)
@@ -154,8 +154,16 @@ export const opensAlone = (sql: Sql, credentialId: string): boolean =>
     credentialId,
   ).length > 0;
 
-export const dropWrap = (sql: Sql, credentialId: string): void =>
-  void sql.all("DELETE FROM lock_wraps WHERE credentialId = ?", credentialId);
+/**
+ * Takes a passkey's copy of the key away. The last one that opens something stays until the person has been `warned`.
+ * One step, so of two removed at once the second sees that the first is gone.
+ */
+export const dropWrap = (sql: Sql, credentialId: string, warned: boolean): "dropped" | "losesLock" =>
+  sql.transaction(() => {
+    if (!warned && opensAlone(sql, credentialId)) return "losesLock";
+    sql.all("DELETE FROM lock_wraps WHERE credentialId = ?", credentialId);
+    return "dropped";
+  });
 
 /** Puts back a backup's lock as it was. The record holds nothing yet, so a lock left from before opens nothing. */
 export function installLock(sql: Sql, wraps: ReadonlyArray<LockWrap>, items: ReadonlyArray<LockItem>): void {

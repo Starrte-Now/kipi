@@ -132,19 +132,22 @@ for (const button of document.querySelectorAll("[data-passkey]")) {
     if (!confirm("Remove this passkey? It can't sign in or approve anything after this. Remove it from your device's passkeys too.")) return;
     let losesLock = false;
     const remove = () => fetch("/account/passkeys/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credentialId: button.dataset.passkey, losesLock }) });
-    let res = await remove();
-    // The last one that opens a locked passport: that is said before anything goes.
+    // One that can approve goes only with a passkey check just now.
+    const withCheck = async () => {
+      const res = await remove();
+      if (res.status !== 403 || !(await res.clone().json().catch(() => ({}))).needsPasskey) return res;
+      await kipiAuth.ready;
+      if (!(await kipiAuth.passkey())) throw new Error("No passkey answered, so it wasn't removed.");
+      return remove();
+    };
+    let res = await withCheck();
+    // The last one that opens a locked passport: that is said before anything goes. The answer can take a while, so the
+    // check may be asked for again.
     const refused = res.status === 409 ? await res.clone().json().catch(() => ({})) : {};
     if (refused.losesLock) {
       if (!confirm(refused.error + " Remove it anyway?")) return;
       losesLock = true;
-      res = await remove();
-    }
-    // One that can approve goes only with a passkey check just now.
-    if (res.status === 403 && (await res.clone().json().catch(() => ({}))).needsPasskey) {
-      await kipiAuth.ready;
-      if (!(await kipiAuth.passkey())) throw new Error("No passkey answered, so it wasn't removed.");
-      res = await remove();
+      res = await withCheck();
     }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Couldn't remove it. Try again.");
     location.reload();

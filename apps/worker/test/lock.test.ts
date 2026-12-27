@@ -4,11 +4,23 @@ import { Buffer } from "../src/bytes.ts";
 import { Box, Lock, ulid, WrappingKey } from "@kipi/core";
 import type { LockedItem } from "@kipi/core";
 import { type } from "arktype";
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { bundleWorker } from "../../../scripts/bundle-worker.ts";
 import { Miniflare } from "../../../scripts/miniflare.ts";
-import { digestOf, download, send, signed } from "./backups.ts";
+import {
+  addOptions,
+  addPasskey,
+  approvalPasskeys,
+  assertionOf,
+  checkOptions,
+  checkPasskey,
+  registrationOf,
+  removeWithLock,
+} from "../src/auth/approval-passkeys.ts";
+import { createAuthenticator } from "../src/auth/test-authenticator.ts";
+import { digestOf, download, ORIGIN, send, signed } from "./backups.ts";
+import { testPostgres } from "./postgres.ts";
 import { recordStub } from "./record.ts";
 
 const DAY = 24 * 60 * 60_000;
@@ -251,4 +263,116 @@ it("a backup carries what's locked still locked, and restored elsewhere the same
   await expect(openIt(to, noteId, await WrappingKey.from(PHONE, new Uint8Array(32).fill(9)))).rejects.toThrow(
     "operation",
   );
+});
+
+describe("removing a passkey that opens the lock", () => {
+  const db = testPostgres();
+  const NOW = Date.UTC(2026, 11, 27, 12);
+  const LOCK = "0b7a1d5e-0000-4000-8000-000000000001";
+  const wrapOf = (credentialId: string) => ({ credentialId, lockId: LOCK, box: "a".repeat(80) });
+
+  /** Someone with a passport their phone and laptop open, and a key that only signs them in. */
+  async function person(userId: string) {
+    const asker = { userId, sessionId: `sess_${userId}` };
+    const add = async () => {
+      const device = createAuthenticator(ORIGIN);
+      const session = { userId, sessionId: `sess_${device.id}` };
+      const made = registrationOf(device.register(await addOptions(db, session, undefined, ORIGIN, NOW)));
+      if (!made) throw new Error("the route would refuse this registration's shape");
+      expect(await addPasskey(db, session, made, ORIGIN, NOW)).toEqual({ added: true });
+      return device;
+    };
+    const [phone, laptop, key] = [await add(), await add(), await add()];
+    const base = await record(userId);
+    const human = { actor: "human" };
+    const item = {
+      noteId: ulid(),
+      kind: "passport",
+      expires: null,
+      lockId: LOCK,
+      details: "a".repeat(80),
+    } as const;
+    expect(await base.keepLocked({ ...item, wrap: wrapOf(phone.id) }, null, human)).toHaveProperty("noteId");
+    const letIn = (id: string) => base.addLockWrap(wrapOf(id), human);
+    expect(await letIn(laptop.id)).toEqual({ added: true });
+    return {
+      phone: phone.id,
+      laptop: laptop.id,
+      key: key.id,
+      letIn,
+      /** A check just now, with the key. */
+      check: async () => {
+        const options = await checkOptions(db, asker, ORIGIN, NOW);
+        const answer = options && assertionOf(key.authenticate(options));
+        if (!answer) throw new Error("no passkey to sign with");
+        expect(await checkPasskey(db, asker, answer, ORIGIN, NOW)).toEqual({ checked: true });
+      },
+      remove: (credentialId: string, { warned = false, now = NOW, using = db } = {}) =>
+        removeWithLock(using, base, asker, { credentialId, warned }, now),
+      openers: async () => {
+        const lock = await base.lock(human);
+        return "wraps" in lock ? lock.wraps.map((wrap) => wrap.credentialId) : [];
+      },
+      listed: async () => (await approvalPasskeys(db, userId)).map((passkey) => passkey.credentialId),
+    };
+  }
+
+  it("takes its copy of the key with it, and neither goes without a check just now", async () => {
+    const { phone, laptop, key, check, remove, openers, listed } = await person("removes-one");
+    expect(await remove(laptop)).toBe("needsPasskey");
+    await check();
+    expect(await remove(laptop, { now: NOW + 2 * 60_000 })).toBe("needsPasskey");
+    expect(await openers()).toHaveLength(2);
+    expect(await remove(laptop)).toBe("removed");
+    expect(await openers()).toEqual([phone]);
+    expect(await listed()).toEqual([phone, key]);
+  });
+
+  it("says so before the last one goes, and takes it once they have been told", async () => {
+    const { phone, laptop, check, remove, openers, listed } = await person("removes-last");
+    await check();
+    expect(await remove(laptop)).toBe("removed");
+    expect(await remove(phone)).toBe("losesLock");
+    expect(await openers()).toEqual([phone]);
+    expect(await listed()).toContain(phone);
+    expect(await remove(phone, { warned: true })).toBe("removed");
+    expect(await openers()).toEqual([]);
+  });
+
+  it("never lets two removals at once take both that open it without a word", async () => {
+    const { phone, laptop, check, remove, openers, listed } = await person("removes-two");
+    await check();
+    const said = await Promise.all([remove(phone), remove(laptop)]);
+    expect(said.toSorted()).toEqual(["losesLock", "removed"]);
+    const [left, ...more] = await openers();
+    expect(more).toEqual([]);
+    expect(await listed()).toContain(left);
+  });
+
+  it("cut short, leaves no copy without its passkey, which can be removed again or let back in", async () => {
+    const { phone, laptop, check, remove, letIn, openers, listed } = await person("cut-short");
+    await check();
+    const dying: typeof db = Object.create(db);
+    dying.query = async (text: string, values?: Array<unknown>) => {
+      if (text.includes(`delete from "approval_passkeys"`)) throw new Error("cut short");
+      return db.query(text, values);
+    };
+    await expect(remove(phone, { using: dying })).rejects.toThrow("cut short");
+    expect(await openers()).toEqual([laptop]);
+    expect(await listed()).toContain(phone);
+    expect(await letIn(phone)).toEqual({ added: true });
+    await expect(remove(phone, { using: dying })).rejects.toThrow("cut short");
+    expect(await remove(phone)).toBe("removed");
+    expect(await listed()).not.toContain(phone);
+  });
+
+  it("drops a copy whose passkey isn't listed, such as a restored one's, only after a check too", async () => {
+    const { phone, laptop, check, remove, letIn, openers } = await person("removes-restored");
+    await letIn("restored");
+    expect(await remove("restored", { warned: true })).toBe("needsPasskey");
+    expect(await openers()).toHaveLength(3);
+    await check();
+    expect(await remove("restored")).toBe("missing");
+    expect((await openers()).toSorted()).toEqual([phone, laptop].toSorted());
+  });
 });

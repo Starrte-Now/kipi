@@ -514,16 +514,15 @@ export async function removePasskey(
   return still.length > 0 ? "needsPasskey" : "missing";
 }
 
-/** What a removed passkey may still open: its copy of the lock's key, in the person's record. */
+/** The person's record, which holds each passkey's copy of the lock's key. */
 interface LockHolder {
-  opensLockAlone(credentialId: string): Promise<boolean>;
-  dropLockWrap(credentialId: string): Promise<void>;
+  dropLockWrap(credentialId: string, warned: boolean): Promise<"dropped" | "losesLock">;
 }
 
 /**
- * Removes a passkey and its copy of the lock's key. When nothing else opens the lock, the person is told that first.
- * The copy goes even when the passkey was gone already, so a removal cut short between the two is finished by the next.
- * That takes a check just now too, as removing one does: without its copy, what is locked may never open again.
+ * Removes a passkey and its copy of the lock's key, after a check just now: without its copy, what is locked may never
+ * open again. The copy goes first. Cut short after that, the passkey is still listed, to be removed again or let back
+ * in, where a copy left without its passkey could be neither. One that isn't listed has its copy dropped all the same.
  */
 export async function removeWithLock(
   db: Db,
@@ -532,13 +531,10 @@ export async function removeWithLock(
   { credentialId, warned }: { readonly credentialId: string; readonly warned: boolean },
   now: number,
 ): Promise<"removed" | "needsPasskey" | "missing" | "losesLock"> {
-  if (!warned && (await record.opensLockAlone(credentialId))) return "losesLock";
   const at = await checkedAt(db, asker);
-  const removed = await removePasskey(db, asker, credentialId, now);
-  if (removed === "needsPasskey") return removed;
-  if (removed === "missing" && (at === undefined || at <= now - APPROVE_MS)) return "needsPasskey";
-  await record.dropLockWrap(credentialId);
-  return removed;
+  if (at === undefined || at <= now - APPROVE_MS) return "needsPasskey";
+  if ((await record.dropLockWrap(credentialId, warned)) === "losesLock") return "losesLock";
+  return removePasskey(db, asker, credentialId, now);
 }
 
 export const newPasskeyNotice = (to: string, accountURL: string) => ({

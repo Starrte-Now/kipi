@@ -16,7 +16,6 @@ import {
   lockWraps,
   migrate,
   mutate,
-  opensAlone,
   planOf,
   purge,
   readBackup,
@@ -180,14 +179,16 @@ export const lockCases: Record<string, Case> = {
   ) => {
     record(sql, fixtures);
     locked(sql);
-    equal(opensAlone(sql, "phone"), true);
-    equal(opensAlone(sql, "laptop"), false);
+    equal(dropWrap(sql, "phone", false), "losesLock");
+    equal(dropWrap(sql, "laptop", false), "dropped", "it opens nothing");
+    same(lockWraps(sql), [phone]);
     ok("added" in addWrap(sql, laptop, human));
-    equal(opensAlone(sql, "phone"), false);
-    dropWrap(sql, "phone");
+    equal(dropWrap(sql, "phone", false), "dropped");
     same(lockWraps(sql), [laptop]);
-    equal(opensAlone(sql, "laptop"), true);
-    dropWrap(sql, "laptop");
+    equal(dropWrap(sql, "laptop", false), "losesLock");
+    same(lockWraps(sql), [laptop]);
+    equal(dropWrap(sql, "laptop", true), "dropped");
+    same(lockWraps(sql), []);
     // Nothing opens the first one any more, so the next thing locked starts a new lock and leaves it be.
     const next = "0b7a1d5e-0000-4000-8000-000000000003";
     locked(sql, { ...NID, lockId: next, wrap: { ...phone, lockId: next } });

@@ -179,7 +179,6 @@ import {
   keepLocked,
   lockedItem,
   lockWraps,
-  opensAlone,
   refuseLock,
   scanName,
 } from "@kipi/base";
@@ -1747,13 +1746,9 @@ export class Base extends DurableObject<Env> {
     return "status" in ctx ? ctx : addWrap(this.sql, wrap, ctx);
   }
 
-  /** Whether taking this passkey away leaves something locked that nobody could open (index.ts, passkey removal). */
-  opensLockAlone(credentialId: string): boolean {
-    return opensAlone(this.sql, credentialId);
-  }
-
-  dropLockWrap(credentialId: string): void {
-    dropWrap(this.sql, credentialId);
+  /** For a passkey being removed (auth/approval-passkeys.ts), once its person has checked with one just now. */
+  dropLockWrap(credentialId: string, warned: boolean): ReturnType<typeof dropWrap> {
+    return dropWrap(this.sql, credentialId, warned);
   }
 
   #lockRefused(caller: Caller): Forbidden | undefined {

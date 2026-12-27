@@ -30,6 +30,8 @@ export default {
             const note = page.locator('.main a[href^="/n/"]').first();
             const place = page.locator(`${bar} a[href="/today"]`);
             await note.waitFor();
+            // Painted before the app runs, with a bar of its own that the app's takes the place of.
+            await page.locator(".frame").waitFor({ state: "detached" });
             await page.waitForTimeout(500);
             const [from, to] = [await note.boundingBox(), await place.boundingBox()];
             if (!from || !to) throw new Error("There is no note on Home, or no Needs you in the bar.");

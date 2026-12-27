@@ -182,3 +182,35 @@ it("offers the lock for a file named like a passport, and adds it as a file only
   await screen.getByRole("button", { name: "This file isn't a passport or ID" }).click();
   await vi.waitFor(() => expect(add.mock.calls).toEqual([[[grades]], [[passport]]]));
 });
+
+it.each([
+  ["passport.pdf", "passport"],
+  ["national-id.pdf", "national-id"],
+  ["National ID.jpg", "national-id"],
+  ["ID.pdf", "national-id"],
+  ["nid front.png", "national-id"],
+  ["Nadia_NID.pdf", "national-id"],
+  ["my ID (2).jpg", "national-id"],
+  ["NationalIDCard.png", "national-id"],
+  ["driving licence.pdf", "national-id"],
+])("sends nothing of a file called %s before the lock is offered for it", async (name, kind) => {
+  const add = vi.spyOn(adding, "add").mockResolvedValue([]);
+  await using screen = await render(<AddFile />);
+  await userEvent.upload(screen.getByLabelText("Add files"), new File(["scan"], name));
+  await vi.waitFor(() =>
+    expect(screen.router.state.location).toMatchObject({ pathname: "/lock", search: { kind } }),
+  );
+  expect(add).not.toHaveBeenCalled();
+});
+
+it.each(["video.mp4", "ideas.pdf", "grid.png", "David.jpg", "paid invoice.pdf", "visa.pdf"])(
+  "adds a file called %s with no word about the lock",
+  async (name) => {
+    const add = vi.spyOn(adding, "add").mockResolvedValue([]);
+    const file = new File(["bytes"], name);
+    await using screen = await render(<AddFile />);
+    await userEvent.upload(screen.getByLabelText("Add files"), file);
+    await vi.waitFor(() => expect(add.mock.calls).toEqual([[[file]]]));
+    expect(screen.router.state.location.pathname).not.toBe("/lock");
+  },
+);

@@ -1,3 +1,4 @@
+import { namesIdentity } from "@kipi/core";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "../toast.tsx";
 import { Link } from "@tanstack/react-router";
@@ -5,7 +6,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { adding, filesIn, underway, useAdding, usePaused } from "../adding.ts";
 import type { Adding } from "../adding.ts";
-import { lockedKindOf, offer } from "../offered.ts";
+import { offer } from "../offered.ts";
 import { refresh, useOnline } from "../record.ts";
 import { AnimatePresence, motion } from "motion/react";
 import { PANEL } from "../motion.ts";
@@ -52,13 +53,13 @@ export function useUpload() {
       );
     // On the lock's own page, whatever is dropped or picked is for the form there.
     const locking = router.state.location.pathname === "/lock";
-    const lockable = sure ? [] : picked.filter((file) => locking || lockedKindOf(file.name) !== undefined);
+    const lockable = sure ? [] : picked.filter((file) => locking || namesIdentity(file.name) !== undefined);
     if (lockable.length > 0) offer(lockable);
     const files = picked.filter((file) => !lockable.includes(file));
     const [first] = lockable;
     if (first && !locking) {
       if (files.length > 0) void adding.add(files).then(refresh);
-      return navigate({ to: "/lock", search: { kind: lockedKindOf(first.name) ?? "passport" } });
+      return navigate({ to: "/lock", search: { kind: namesIdentity(first.name) ?? "passport" } });
     }
     if (files.length === 0) return;
     const from = router.state.location.pathname;

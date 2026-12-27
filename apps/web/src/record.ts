@@ -363,6 +363,34 @@ export async function letGo() {
   await stop();
 }
 
+/**
+ * Deletes one account's copy on this device. For an account that is already deleted:
+ * signing out clears it too, but only after a sign-in service that may no longer know them.
+ */
+export async function forgetHere(user: string): Promise<void> {
+  await letGo();
+  // The other tabs close their copy when they hear this, and none reopens it at its next visit.
+  new BroadcastChannel(SIGN_OUT_CHANNEL).postMessage(`signed-out ${user}`);
+  if (localStorage.getItem(LAST_USER) === user) localStorage.removeItem(LAST_USER);
+  const name = `kipi:${user}`;
+  const theirs = (await indexedDB.databases()).flatMap((db) =>
+    db.name !== undefined && (db.name === name || db.name.startsWith(`${name}:`)) ? [db.name] : [],
+  );
+  await Promise.all(
+    theirs.map(
+      (each) =>
+        new Promise<void>((resolve, reject) => {
+          const deleting = indexedDB.deleteDatabase(each);
+          deleting.addEventListener("success", () => resolve());
+          deleting.addEventListener("error", () => reject(deleting.error ?? new Error("not deleted")));
+          deleting.addEventListener("blocked", () => setTimeout(() => reject(new Error("still open")), 5000));
+        }),
+    ),
+  );
+}
+
+export const whose = () => person;
+
 async function stop() {
   stopped = true;
   const open = socket;

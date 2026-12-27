@@ -114,7 +114,9 @@ Kipi seals each backup. If the file was changed since, it still restores, but yo
 
 ## Deletion
 
-Kipi has no account deletion yet. A [local copy](./local-copy.md) keeps your normal notes as plain markdown files on your laptop, with the [files it may keep](./local-copy.md#files), and those stay yours if you stop using Kipi.
+**Settings → Delete your account** erases every note, file and passkey, and your sign-in. It takes the words and your passkey, and can't be undone, so [take a backup](#back-up-and-restore) first. It waits while you're in a company or on Pro, and for a day after you add a passkey, in case someone else added it. Cloudflare, where Kipi runs, can keep a restorable copy of a record's storage for up to 30 days.
+
+A [local copy](./local-copy.md) keeps your normal notes as plain markdown files on your laptop, with the [files it may keep](./local-copy.md#files), and those stay yours if you stop using Kipi.
 
 ## Help improve search
 

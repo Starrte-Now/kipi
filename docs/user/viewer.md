@@ -43,7 +43,7 @@ A note shows a form for the fields its type defines, with the page it came from 
 - **Sensitive notes offline**: A sensitive note saves only online. Offline, you can read it but not edit it.
 - **Changes from elsewhere**: An edit from another tab, your phone, your laptop or an agent appears at once. It doesn't move your cursor or drop what you are typing. If two devices change the same field, Kipi keeps both values and asks you to choose in **Needs you**.
 
-**Add**, in the bar on every page, takes **Files** or **Type it in**. For something typed, pick what it is, such as a test score, a degree or a job, and fill in the few details it asks for. Its page opens with the rest, which can wait. It needs you to be online, because scores and grades are never kept on the device.
+**Add**, in the bar on every page, takes **Files**, **Type it in**, a [passport or ID](./privacy.md#passports-and-ids-in-kipis-lock) to lock, or a password. For something typed, pick what it is, such as a test score, a degree or a job, and fill in the few details it asks for. Its page opens with the rest, which can wait. It needs you to be online, because scores and grades are never kept on the device.
 
 Once you say a file is a transcript or a test report, Kipi looks for the few facts forms ask for and asks **Did Kipi read this right?** **Yes, keep it** saves them as their own note, with the page they came from. When it can't read some of it, such as a scan, it asks you to fill in the rest beside the page. No model does this: it finds the words printed beside each value.
 

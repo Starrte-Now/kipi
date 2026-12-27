@@ -22,6 +22,25 @@ Open the note, press **More** (the three dots under its name), then **Privacy**,
 
 Save portal logins and numbers under **Settings → Passwords and IDs**, which never shows a value. Notes refer to a secret by name. A value leaves the vault only into a form on its saved domain when you press **Fill** in the [browser extension](./extension.md), or, for an ID number saved without a domain, into a site your passkey approves, or into an agent's answer when you allowed direct reads for that agent ([Connect an agent](./connect-an-agent.md#sensitive-notes-and-direct-reads)). An identity number that an ID document note names shows only its last 3 characters, and each read is logged by name. An ID number, such as one named `passport.bgd` or `my-passport`, asks for your passkey every time it's filled in, on every site.
 
+### Passports and IDs in Kipi's lock
+
+Press **Add → A passport or ID** and type it in once. It's locked on your device with your passkey before anything is sent. Kipi's server and team hold only scrambled data they can't open, and no AI gets even that.
+
+1. Choose **Passport** or **National ID**, type what's printed on it, and pick its photo page if you want that kept too. Kipi doesn't scan or read the photo.
+2. Press **Lock it with your passkey**.
+3. To see it again, open its page and press **Open it with your passkey**. It asks each time, and closes after a minute or when you look away.
+
+- **What Kipi knows**: That it's a passport or a national ID, and when it expires, so it can remind you. Not the number, your name or the country.
+- **What your AI sees**: That it's there, and that only you can open it.
+- **A file whose name says passport or ID**: Kipi offers you the lock before any of it is sent. If it isn't one, press **This file isn't a passport or ID** and it's added like any other file.
+- **Your other passkeys**: The passkey you locked it with opens it. To let another one in, open it, then press **Let another passkey open it**.
+- **Some devices can't make the lock**: Kipi says so and saves nothing. Try a newer browser or a passkey on another device.
+- **If you lose every passkey**, nobody can open it, Kipi included. You type it in again. Before you remove the last passkey that opens it, Kipi tells you.
+- **What you still trust**: The page that does the locking comes from Kipi, so you trust that code.
+- **Companies**: A company's record has no lock.
+
+Passports and IDs you saved before, under **Settings → Passwords and IDs** or as files, stay where they are.
+
 ### Files and scans
 
 - **Every upload starts unclassified**: No agent sees its text, and your agent gets only "unclassified document, waiting for you".
@@ -53,7 +72,7 @@ Agents, tokens, settings notes, and chat clients can only link you to the approv
 
 - Manage passkeys in **Account → Passkeys**. If you have none, your first approval creates one in the same prompt.
 - A new passkey signs in and approves at once. Kipi emails you when one is added.
-- Removing a passkey needs a check with one of yours.
+- Removing a passkey needs a check with one of yours. It can't open what you locked after that.
 - Signing in by email, or with a passkey made before Kipi passkeys, works but approves nothing. If you lose every passkey, sign in by email and add a new one.
 
 ## Several accounts on one browser
@@ -70,6 +89,7 @@ Your initial in the corner says whose record is open. Press it for **Add another
 
 - **Deleted notes**: Kept in **Recently deleted** for **30 days**, then removed for good. You can restore them until then.
 - **Undo**: Works on changes from the last **30 days**.
+- **What you locked**: Removed with its note, 30 days after you delete it.
 - **Deleted files**: Removed **30 days** after the last note that could restore them is gone.
 - **Search samples**: Kept **30 days**. Turning **Help improve search** off deletes them at once.
 - **Usage events and your messages to the team**: Kept **90 days**. Turning **Help improve Kipi** off deletes them at once.
@@ -79,8 +99,9 @@ Your initial in the corner says whose record is open. Press it for **Add another
 **Backup**, in **Settings**, downloads your whole record as one zip. It asks for your passkey each time.
 
 - **Inside**: Every note as markdown, the versions Kipi still has of each (the last **30 days**), what's in Recently deleted, your types and settings, what you checked, and every file as you uploaded it, passports and scans included.
+- **Still locked**: What's in Kipi's lock goes in as it is. Only a passkey that opened it before opens it after a restore.
 - **Not inside**: The values of saved passwords and ID numbers (their names are listed), what your agents and laptops may do, and suggestions still waiting in **Needs you**. A file Kipi can't find in its storage is named in `README.txt`.
-- **It isn't encrypted**: Anyone who has the file can read all of it. Keep it somewhere private.
+- **It isn't encrypted**: Anyone who has the file can read all of it, except what's in Kipi's lock. Keep it somewhere private.
 - **Keeping every version**: Kipi removes versions older than 30 days. Take a backup at least once a month and keep each file, and you have them all.
 
 To restore, open **Backup** in a Kipi that holds nothing yet and choose the zip:

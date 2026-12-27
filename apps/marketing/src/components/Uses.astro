@@ -1,11 +1,30 @@
 ---
-// The use cases: the list on the left, and on the right the one you point at. The header has it, and so does /use-cases.
-import { PARTS, USES } from "../uses.ts";
-interface Props { here?: string; full?: boolean }
-const { here, full = false } = Astro.props;
-const first = here ?? USES[0].slug;
+// The header's use cases: who you are on the left, what Kipi does for you beside it, and an example of the one you point at.
+import { homeOf, ROLES, USES } from "../uses.ts";
+interface Props { here?: string }
+const { here } = Astro.props;
+const FITS = 6;
+const current = USES.find(({ slug }) => slug === here);
+const open = (current && homeOf(current)) ?? ROLES[0];
+// The page you're on is always in the list, even when it isn't one of the first.
+const top = (role: (typeof ROLES)[number]) => {
+  const first = role.uses.slice(0, FITS);
+  return role === open && current && !first.includes(current) ? [current, ...first.slice(0, FITS - 1)] : first;
+};
+const chosen = current ?? open.uses[0];
 ---
 <div class="uses">
-  <div class="cols">{PARTS.map(({ part, uses }) => <div>{full ? <h2>{part}</h2> : <p>{part}</p>}<ul>{uses.map(({ slug, name, lede }) => <li><a href={`/use-cases/${slug}`} data-use={slug} class:list={{ on: slug === first }} aria-current={here === slug ? "page" : undefined}><b>{name}</b>{full && <span>{lede}</span>}</a></li>)}</ul></div>)}</div>
-  <div class="views" aria-hidden="true">{USES.map(({ slug, say, get, from, lede }) => <a href={`/use-cases/${slug}`} tabindex="-1" data-view={slug} class:list={{ on: slug === first }}><span class="sheet"><span class="me">{say}</span><span class="got disp">{get}</span><span class="src"><i></i>{from}</span></span><span class="how">{lede}<svg viewBox="0 0 24 24"><path d="M4 12h15M13 5.5 19.5 12 13 18.5" /></svg></span></a>)}</div>
+  <div class="roles">{ROLES.map((role) => {
+    const uses = top(role);
+    const on = role === open;
+    const picked = on ? chosen : uses[0];
+    return <div class:list={["role", { on }]}>
+      <button type="button" aria-expanded={on ? "true" : "false"} aria-controls={`for-${role.slug}`}>{role.name}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6 4.5 9.5" /></svg></button>
+      <div class="list" id={`for-${role.slug}`}>
+        <ul>{uses.map((use) => <li><a href={`/use-cases/${use.slug}`} data-get={use.get} class:list={{ on: use === picked }} aria-current={here === use.slug ? "page" : undefined}><b>{use.name}</b><span>{use.say}</span></a></li>)}</ul>
+        <a class="every" href={`/use-cases/for/${role.slug}`}>All {role.uses.length} for {role.name.toLowerCase()}</a>
+      </div>
+    </div>;
+  })}</div>
+  <a class="view sheet" href={`/use-cases/${chosen.slug}`} tabindex="-1" aria-hidden="true"><small>You ask</small><span class="me">{chosen.say}</span><span class="got disp">{chosen.get}</span><span class="show">Show me how<svg viewBox="0 0 24 24"><path d="M4 12h15M13 5.5 19.5 12 13 18.5" /></svg></span></a>
 </div>

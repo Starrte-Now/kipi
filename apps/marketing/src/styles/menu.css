@@ -42,20 +42,6 @@
     transform: translateY(-8px);
   }
 }
-.menu .every {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 10px;
-  text-decoration: underline;
-  text-decoration-color: var(--underline);
-  text-underline-offset: 6px;
-}
-@media (hover: hover) {
-  .menu .every:hover {
-    text-decoration-color: var(--ink);
-  }
-}
 @media (min-width: 821px),
   (min-width: 600px) and (max-width: 1100px) and (min-aspect-ratio: 5/6) and (max-aspect-ratio: 4/3) {
   .menu > nav {
@@ -64,108 +50,6 @@
   }
 }
 
-/* The list, and what the one you point at gets you. */
-.uses {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: clamp(24px, 4vw, 72px);
-}
-.uses .cols {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px clamp(10px, 1.6vw, 28px);
-  align-content: start;
-  margin-left: -12px;
-}
-.uses .cols p {
-  margin: 0 12px 4px;
-  color: var(--muted);
-  font-size: 16px;
-}
-.uses .cols a {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  font: 600 clamp(17px, 1.35vw, 20px) / 1.15 var(--display);
-  letter-spacing: -0.025em;
-}
-.uses .cols b {
-  font-weight: inherit;
-}
-.uses .cols [aria-current] b::after {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 9px;
-  border-radius: 50%;
-  background: var(--amber);
-  vertical-align: 0.1em;
-}
-.uses .views {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-.uses .views > a {
-  grid-area: 1 / 1;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.16s var(--out),
-    visibility 0.16s;
-}
-.uses .views > .on {
-  opacity: 1;
-  visibility: visible;
-}
-.uses .views .sheet {
-  flex: 1;
-  min-height: 300px;
-  padding: clamp(20px, 2vw, 30px);
-  font-size: 17px;
-}
-.uses .views .got {
-  padding: 22px 0;
-  font-size: clamp(24px, 2.2vw, 34px);
-}
-.uses .views .how {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 2.8em;
-  color: var(--soft);
-  font-size: 17px;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-.uses .views svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: translate 0.2s var(--out);
-}
-@media (min-width: 821px),
-  (min-width: 600px) and (max-width: 1100px) and (min-aspect-ratio: 5/6) and (max-aspect-ratio: 4/3) {
-  .uses .cols .on {
-    background: var(--raised);
-  }
-}
-@media (hover: hover) {
-  .uses .views a:hover svg {
-    translate: 6px 0;
-  }
-}
 /* A question, the answer and what it came from, on paper. */
 .sheet {
   display: flex;
@@ -240,48 +124,8 @@
   html:has(.menu[open]) {
     overflow: hidden;
   }
-  .uses,
-  .uses .cols {
-    grid-template-columns: minmax(0, 1fr);
-    margin: 0;
-  }
-  .uses .views {
-    display: none;
-  }
-  .uses .cols p {
-    margin-inline: 0;
-  }
-  .uses .cols a {
-    min-height: 44px;
-    padding-inline: 0;
-    font-size: 21px;
-  }
-  .uses .cols a:active {
-    color: var(--muted);
-  }
 }
 @media (min-width: 600px) and (max-width: 1100px) and (min-aspect-ratio: 5/6) and (max-aspect-ratio: 4/3) {
-  .uses {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: calc(var(--gutter) * 1.5);
-  }
-  .uses .cols {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-    gap: 18px 10px;
-  }
-  .uses .cols a {
-    min-height: 44px;
-  }
-  .uses .views {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: calc(100svh - 140px);
-    max-height: 620px;
-  }
-  .all .uses .views {
-    top: 96px;
-  }
   .menu > nav {
     top: 68px;
     max-height: calc(100dvh - 68px);
@@ -292,5 +136,243 @@
     inset: 0;
     background: var(--bg);
     opacity: 1;
+  }
+}
+
+/* Who you are, what Kipi does for you, and an example of the one you point at. A role opens in place, or beside the list
+   where there's room. */
+.role + .role {
+  border-top: 1px solid var(--line);
+}
+.role > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  color: var(--muted);
+  font: 600 21px / 1.1 var(--display);
+  letter-spacing: -0.03em;
+  text-align: left;
+}
+.role.on > button {
+  color: var(--ink);
+}
+.role > button svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 0.2s var(--out);
+}
+.role .list {
+  display: none;
+  padding-bottom: 12px;
+}
+.role.on .list {
+  display: block;
+}
+.role li a {
+  display: block;
+  padding: 10px 0;
+}
+.role li b {
+  display: block;
+  font: 600 18px / 1.18 var(--display);
+  letter-spacing: -0.025em;
+}
+.role li span,
+.part li span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.35;
+}
+.role li span::before,
+.part li span::before {
+  content: "\201c";
+}
+.role li span::after,
+.part li span::after {
+  content: "\201d";
+}
+.role [aria-current] b::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--amber);
+  vertical-align: 0.1em;
+}
+.role .every {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-color: var(--underline);
+  text-underline-offset: 6px;
+}
+.uses .view {
+  display: none;
+  padding: 22px;
+  box-shadow: none;
+  border: 1px solid var(--edge);
+}
+.view small {
+  color: #625e56;
+  font-size: 16px;
+}
+.view .me {
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.view .got {
+  margin: 22px 0 auto;
+  font-size: 23px;
+  line-height: 1.14;
+  text-wrap: pretty;
+}
+.view .show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 18px;
+  font-weight: 600;
+}
+.view svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: translate 0.2s var(--out);
+}
+@media (hover: hover) {
+  .role .every:hover {
+    text-decoration-color: var(--ink);
+  }
+  .view:hover svg {
+    translate: 5px 0;
+  }
+}
+@media (max-width: 820px), (max-width: 1100px) and (min-aspect-ratio: 5/6) and (max-aspect-ratio: 4/3) {
+  .role.on > button svg {
+    rotate: 90deg;
+  }
+  /* Four here, so the roles below stay close. The rest are under "All". */
+  .role li:nth-child(n + 5) {
+    display: none;
+  }
+}
+@media (min-width: 600px) and (max-width: 1100px) and (min-aspect-ratio: 5/6) and (max-aspect-ratio: 4/3) {
+  .uses {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--gutter) * 1.5);
+  }
+  .role li a {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-radius: 8px;
+  }
+  .role li .on {
+    background: var(--raised);
+  }
+  .uses .view {
+    display: flex;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: min(calc(100svh - 140px), 460px);
+  }
+}
+@media (min-width: 1101px),
+  (min-width: 821px) and (max-aspect-ratio: 5/6),
+  (min-width: 821px) and (min-aspect-ratio: 4/3) {
+  .uses {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 25vw, 340px);
+    gap: clamp(16px, 2.8vw, 44px);
+    margin-left: -14px;
+  }
+  .roles {
+    display: grid;
+    grid-template-columns: clamp(192px, 19vw, 240px) minmax(0, 1fr);
+    grid-template-rows: repeat(10, 40px) 1fr;
+    column-gap: clamp(16px, 2.8vw, 44px);
+  }
+  .role {
+    display: contents;
+  }
+  .role > button {
+    grid-column: 1;
+    min-height: 0;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 19px;
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+  .role.on > button {
+    background: var(--raised);
+  }
+  .role:not(.on) > button svg {
+    visibility: hidden;
+  }
+  /* Every list has the same place, so the menu is as tall for one role as for the next. */
+  .role .list,
+  .role.on .list {
+    grid-area: 1 / 2 / -1 / 3;
+    display: flex;
+    flex-direction: column;
+    padding: 0 0 0 clamp(10px, 1.8vw, 24px);
+    border-left: 1px solid var(--line);
+  }
+  .role:not(.on) .list {
+    visibility: hidden;
+  }
+  .role ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+  .role li a {
+    height: 100%;
+    min-height: 94px;
+    padding: 12px 14px;
+    border-radius: 8px;
+  }
+  .role li .on {
+    background: var(--raised);
+  }
+  .role .every {
+    align-self: flex-start;
+    margin: auto 0 0 14px;
+  }
+  .uses .view {
+    display: flex;
+  }
+}
+@media (min-width: 821px) and (max-width: 1000px) and (min-aspect-ratio: 4/3),
+  (min-width: 821px) and (max-width: 1000px) and (max-aspect-ratio: 5/6) {
+  .role ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .role li a {
+    min-height: 0;
+  }
+  .role li:nth-child(n + 5) {
+    display: none;
   }
 }

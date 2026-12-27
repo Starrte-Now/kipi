@@ -1,0 +1,16 @@
+---
+import UseList from "../../../components/UseList.astro";
+import Page from "../../../layouts/Page.astro";
+import { ROLES } from "../../../uses.ts";
+export function getStaticPaths() {
+  return ROLES.map((role) => ({ params: { role: role.slug }, props: { role } }));
+}
+const { role } = Astro.props;
+const [first, second, third] = role.uses.map(({ name }) => name);
+---
+<Page title={`Kipi for ${role.name.toLowerCase()}`} description={`${first}. ${second}. ${third}. And more you can ask when your AI remembers.`} path={`/use-cases/for/${role.slug}`}>
+  <div class="all">
+    <h1 class="disp">For {role.name.toLowerCase()}<i class="stop"></i></h1>
+    <UseList only={role} />
+  </div>
+</Page>

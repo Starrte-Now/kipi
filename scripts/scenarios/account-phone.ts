@@ -28,6 +28,8 @@ export default {
         const account = await look();
         await bar.getByRole("link", { name: "Files" }).click();
         await page.waitForURL((url) => url.pathname === "/files");
+        // Painted before the app runs, with a bar of its own that the app's takes the place of.
+        await page.locator(".frame").waitFor({ state: "detached" });
         const site = await look();
         if (account.length !== 5 || account.join() !== site.join())
           throw new Error(`Account's bar is at ${account.join(", ")} and the site's at ${site.join(", ")}`);

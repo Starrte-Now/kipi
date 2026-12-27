@@ -15,6 +15,9 @@ import type { Grants, Scenario } from "./scenarios/scenario.ts";
 
 const STEP_MS = 15_000;
 
+/** All of them at once kept a CI runner so busy that signing in took longer than a step may. */
+const AT_ONCE = 12;
+
 export type ScenarioName = keyof typeof SCENARIOS;
 
 export const isScenario = (name: string): name is ScenarioName => Object.hasOwn(SCENARIOS, name);
@@ -126,7 +129,15 @@ export async function runScenarios(
   const browser = await launch();
   try {
     const all = names.length > 0 ? names : Object.keys(SCENARIOS).filter(isScenario);
-    return await Promise.all(all.map((name) => runScenario(browser, launch, stage, name, opts.evidence)));
+    const waiting = [...all];
+    const outcomes: Array<Outcome> = [];
+    await Promise.all(
+      Array.from({ length: AT_ONCE }, async () => {
+        for (let name = waiting.shift(); name; name = waiting.shift())
+          outcomes.push(await runScenario(browser, launch, stage, name, opts.evidence));
+      }),
+    );
+    return outcomes;
   } finally {
     await browser.close();
   }

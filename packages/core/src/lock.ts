@@ -8,11 +8,12 @@ type Bytes = Uint8Array<ArrayBuffer>;
 type Key = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder();
+const encode = (text: string): Bytes => new Uint8Array(encoder.encode(text));
 
 /** What each passkey is asked to turn into its secret (WebAuthn PRF). Another salt is another secret, so it never changes. */
-export const LOCK_SALT: Bytes = encoder.encode("kipi lock v1");
-const WRAPPING = encoder.encode("kipi lock wrapping key v1");
+export const LOCK_SALT: Bytes = encode("kipi lock v1");
+const WRAPPING = encode("kipi lock wrapping key v1");
 
 const IV = 12;
 const TAG = 16;
@@ -61,7 +62,7 @@ export class Box {
   static async seal(key: Key, plain: Bytes, context: string): Promise<Box> {
     const iv = crypto.getRandomValues(new Uint8Array(IV));
     const body = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv, additionalData: encoder.encode(context) },
+      { name: "AES-GCM", iv, additionalData: encode(context) },
       key,
       plain,
     );
@@ -94,7 +95,7 @@ export class Box {
     const iv = this.#sealed.subarray(0, IV);
     return new Uint8Array(
       await crypto.subtle.decrypt(
-        { name: "AES-GCM", iv, additionalData: encoder.encode(context) },
+        { name: "AES-GCM", iv, additionalData: encode(context) },
         key,
         this.#sealed.subarray(IV),
       ),
@@ -195,10 +196,8 @@ export class Lock {
 
   async seal(noteId: string, { details, scan }: LockedItem): Promise<SealedItem> {
     const json = JSON.stringify(details);
-    const size = encoder.encode(json).byteLength;
-    const padded = encoder.encode(
-      json + " ".repeat((DETAILS_BLOCK - (size % DETAILS_BLOCK)) % DETAILS_BLOCK),
-    );
+    const size = encode(json).byteLength;
+    const padded = encode(json + " ".repeat((DETAILS_BLOCK - (size % DETAILS_BLOCK)) % DETAILS_BLOCK));
     return {
       lockId: this.id,
       details: await Box.seal(this.#key, padded, itemContext(this.id, noteId, "details")),
@@ -223,7 +222,7 @@ export class Lock {
 
 /** A scan's name and type travel inside the box with its bytes: the length of the label, the label, the file. */
 function packed({ name, type: mime, bytes }: LockedScan): Bytes {
-  const label = encoder.encode(JSON.stringify({ name, type: mime }));
+  const label = encode(JSON.stringify({ name, type: mime }));
   const all = new Uint8Array(4 + label.byteLength + bytes.byteLength);
   new DataView(all.buffer).setUint32(0, label.byteLength);
   all.set(label, 4);

@@ -5,6 +5,7 @@ import { attachmentPath, getNote, otherSidecars, TOMBSTONE_MS } from "./notes.ts
 import type { NoteRow } from "./notes.ts";
 import { PIPELINE } from "./pages.ts";
 import { linksDue, nextLinkCheck } from "./links.ts";
+import { purgeLocked } from "./lock.ts";
 import { nextLookup, papersDue } from "./papers.ts";
 import { nextProfileCheck, profilesDue } from "./profiles.ts";
 import { nextReminder, REMINDERS, remindersDue } from "./reminders.ts";
@@ -264,6 +265,7 @@ export function purge(sql: Sql, now: number): void {
     sql.all(`UPDATE changes SET sensitive = 1 WHERE noteId IN (${expired} AND class != 'normal')`, before);
     sql.all("DELETE FROM notes WHERE deletedAt <= ?", before);
     purgeFiles(sql, now);
+    purgeLocked(sql, now);
     // A run's revisions go together, once its newest is past the window, so an undo is never half of it.
     sql.all(
       `DELETE FROM revisions WHERE at <= ? AND (runId IS NULL OR runId NOT IN

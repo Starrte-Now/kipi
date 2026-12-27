@@ -15,6 +15,7 @@ import { recordCheck } from "./approvals.ts";
 import type { Signature } from "./approvals.ts";
 import { diff, stateOf } from "./diff.ts";
 import { enqueue } from "./jobs.ts";
+import { digestIn, installLock, lockedItems, lockWraps } from "./lock.ts";
 import { getNote, putNote } from "./notes.ts";
 import type { NoteClass, NoteRow } from "./notes.ts";
 import { manifestVersion } from "./organize.ts";
@@ -25,7 +26,7 @@ import type { Sql } from "./sql.ts";
 import { insertFile, needsJob } from "./vault.ts";
 import type { FileRow } from "./vault.ts";
 
-const BACKUP_FORMAT = 1;
+const BACKUP_FORMAT = 2;
 
 const Time = "number.integer >= 0";
 const Sha = type(/^[0-9a-f]{64}$/);
@@ -71,6 +72,17 @@ const BackupFile = type({
   /** Where its bytes are in the zip. */
   in: "string",
 });
+/** Kipi's lock as the record keeps it: boxes nobody opens without the passkey, here as there. */
+const BackupLock = type({
+  wraps: type({ credentialId: "string", lockId: "string", box: "string" }).array(),
+  items: type({
+    noteId: "string",
+    lockId: "string",
+    details: "string",
+    /** Its scan's box, whose bytes are in the zip as they are. */
+    scan: type({ digest: Sha, bytes: "number.integer >= 1", in: "string" }).or("null"),
+  }).array(),
+});
 const BackupSpec = type({
   format: "number.integer",
   at: Time,
@@ -78,6 +90,8 @@ const BackupSpec = type({
   notes: BackupNote.array(),
   versions: BackupVersion.array(),
   files: BackupFile.array(),
+  /** Missing from a backup made before there was a lock. */
+  "lock?": BackupLock,
   /** What the backup doesn't hold, so nobody finds out when they need it. */
   left: { secrets: "string[]", proposals: "number.integer", missing: "string[]" },
 });
@@ -97,6 +111,8 @@ export interface BackupView {
   readonly versions: number;
   readonly files: number;
   readonly bytes: number;
+  /** Passports and IDs in Kipi's lock, which a backup holds still locked. */
+  readonly locked: number;
   readonly secrets: ReadonlyArray<string>;
   readonly proposals: number;
   readonly tooLong: boolean;
@@ -113,6 +129,7 @@ export function backupView(sql: Sql): BackupView {
     versions: count(sql, "revisions"),
     files: count(sql, "files"),
     bytes: sql.all<{ n: number | null }>("SELECT sum(bytes) AS n FROM files")[0]?.n ?? 0,
+    locked: count(sql, "lock_items"),
     secrets: secretsOf(sql),
     proposals: count(sql, OPEN),
     tooLong: textIn(sql) > BACKUP_TEXT,
@@ -131,6 +148,8 @@ const isEmpty = (sql: Sql) => count(sql, "notes") + count(sql, "files") + count(
 const placeIn = ({ path, name, id }: Pick<BackupFile, "path" | "name" | "id">) =>
   `files/${path ?? `unorganized/${id.slice(0, 12)}-${(name ?? "file").replaceAll(/[^\p{L}\p{N}. _-]/gu, "_")}`}`;
 
+const boxIn = (noteId: string) => `locked/${noteId}.box`;
+
 /** How much text a backup's index may hold: it is read whole when it's restored. */
 export const BACKUP_TEXT = 40 * 1024 * 1024;
 
@@ -143,6 +162,7 @@ export function takeBackup(sql: Sql, now: number, missing: ReadonlySet<string>):
            uploadedAt, textConsent, deletedBy, uploadedBy, openedBy FROM files ORDER BY sha256`,
       )
       .map((file) => ({ ...file, findings: [...fromJson(file.findings)], in: placeIn(file) }));
+    const locked = lockedItems(sql);
     return {
       format: BACKUP_FORMAT,
       at: now,
@@ -156,10 +176,25 @@ export function takeBackup(sql: Sql, now: number, missing: ReadonlySet<string>):
         "SELECT noteId, rev, raw, actor, runId, at FROM revisions ORDER BY noteId, rev",
       ),
       files: files.filter(({ id }) => !missing.has(id)),
+      lock: {
+        wraps: lockWraps(sql),
+        items: locked.map(({ noteId, lockId, details, scan, bytes }) => ({
+          noteId,
+          lockId,
+          details,
+          scan:
+            scan === null || missing.has(scan) ? null : { digest: digestIn(scan), bytes, in: boxIn(noteId) },
+        })),
+      },
       left: {
         secrets: secretsOf(sql),
         proposals: count(sql, OPEN),
-        missing: files.filter(({ id }) => missing.has(id)).map((file) => file.in),
+        missing: [
+          ...files.filter(({ id }) => missing.has(id)).map((file) => file.in),
+          ...locked.flatMap(({ noteId, scan }) =>
+            scan !== null && missing.has(scan) ? [boxIn(noteId)] : [],
+          ),
+        ],
       },
     };
   });
@@ -215,6 +250,13 @@ function problemIn(backup: Backup): { readonly error: string } | undefined {
   const astray = paths.find((path) => !isPlace(path));
   if (astray !== undefined) return damaged(`${astray} isn't a path a file can have`);
   if (clashIn(paths) !== undefined) return damaged("two files share a place");
+  const { wraps = [], items = [] } = backup.lock ?? {};
+  if (
+    new Set(items.map(({ noteId }) => noteId)).size !== items.length ||
+    items.some((i) => !notes.has(i.noteId))
+  )
+    return damaged("something locked doesn't fit its note");
+  if (new Set(wraps.map(({ lockId }) => lockId)).size > 1) return damaged("it names two locks");
   if (backup.types === null) return undefined;
   try {
     parseManifest(backup.types);
@@ -246,6 +288,7 @@ export interface Restored {
   readonly notes: number;
   readonly versions: number;
   readonly files: number;
+  readonly locked: number;
   /** Notes that lost their check, because nothing proves this backup is as Kipi wrote it. */
   readonly unchecked: number;
   readonly secrets: ReadonlyArray<string>;
@@ -288,12 +331,14 @@ export function installBackup(
 ): Restored | { readonly error: string } {
   return sql.transaction(() => {
     if (!isEmpty(sql)) return { error: "This record isn't empty, so nothing was restored." };
-    const { files } = backup;
-    if (files.some(({ id }) => !sent.has(id)))
+    const { files, lock = { wraps: [], items: [] } } = backup;
+    const scans = lock.items.flatMap(({ scan }) => (scan ? [{ ...scan, id: scan.digest }] : []));
+    const parts = [...files, ...scans];
+    if (parts.some(({ id }) => !sent.has(id)))
       return {
         error: "Some of this backup's files didn't arrive. Restore it again, and only those are sent.",
       };
-    const altered = files.find(({ id, digest, bytes }) => {
+    const altered = parts.find(({ id, digest, bytes }) => {
       const here = sent.get(id);
       return here?.digest !== digest || here.bytes !== bytes;
     });
@@ -307,7 +352,7 @@ export function installBackup(
     const versions = backup.versions.map((version) => ({ ...version, raw: citing(version.raw, sent) }));
     const full = overLimit(sql, now, {
       notes: notes.filter(({ deletedAt }) => deletedAt === null).length,
-      bytes: files.reduce((sum, { bytes }) => sum + bytes, 0),
+      bytes: parts.reduce((sum, { bytes }) => sum + bytes, 0),
     });
     if (full !== undefined) return { error: full };
     if (backup.types !== null)
@@ -321,6 +366,14 @@ export function installBackup(
       const here = sent.get(file.id);
       if (here) installFile(sql, file, here, { genuine, now });
     }
+    installLock(
+      sql,
+      lock.wraps,
+      lock.items.map(({ scan, ...item }) => {
+        const here = scan && sent.get(scan.digest);
+        return { ...item, scan: here?.sha256 ?? null, scanKey: here?.r2Key ?? null, bytes: scan?.bytes ?? 0 };
+      }),
+    );
     const history = Map.groupBy(versions, ({ noteId }) => noteId);
     let unchecked = 0;
     for (const note of notes) {
@@ -364,6 +417,7 @@ export function installBackup(
       notes: notes.filter(({ deletedAt }) => deletedAt === null).length,
       versions: versions.length,
       files: files.length,
+      locked: lock.items.length,
       unchecked,
       secrets: backup.left.secrets,
     };
@@ -568,7 +622,10 @@ export function endRestore(sql: Sql, now: number): void {
     if (kept(sql, "restore") === undefined) return;
     forget(sql, "restore");
     sql.all("DELETE FROM meta WHERE key LIKE ?", `${SENT}%`);
-    sql.all("DELETE FROM blobs_gone WHERE sha256 IN (SELECT sha256 FROM files)");
+    sql.all(
+      `DELETE FROM blobs_gone WHERE sha256 IN (SELECT sha256 FROM files)
+         OR sha256 IN (SELECT scan FROM lock_items WHERE scan IS NOT NULL)`,
+    );
     sql.all("UPDATE blobs_gone SET at = ?", now);
   });
 }

@@ -263,7 +263,7 @@ describe("companies", () => {
       expect((await who.call(`${at}/invites`, { email: "x@y.example", role: "owner" })).status).toBe(403);
     }
     // Never a way to the rest of a record's own API, an owner's included.
-    for (const path of ["emails", "secrets", "selection", "session", "onboarding"])
+    for (const path of ["emails", "secrets", "selection", "session", "onboarding", "lock"])
       expect((await priya.call(`${at}/record/${path}`)).status).toBe(404);
 
     const gripper = (await notesOf(lena, company)).find((note) => note.path === "projects/gripper-v2.md");

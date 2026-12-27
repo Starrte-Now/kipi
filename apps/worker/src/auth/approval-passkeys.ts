@@ -511,6 +511,29 @@ export async function removePasskey(
   return still.length > 0 ? "needsPasskey" : "missing";
 }
 
+/** What a removed passkey may still open: its copy of the lock's key, in the person's record. */
+interface LockHolder {
+  opensLockAlone(credentialId: string): Promise<boolean>;
+  dropLockWrap(credentialId: string): Promise<void>;
+}
+
+/**
+ * Removes a passkey and its copy of the lock's key. When nothing else opens the lock, the person is told that first.
+ * The copy goes even when the passkey was gone already, so a removal cut short between the two is finished by the next.
+ */
+export async function removeWithLock(
+  db: Db,
+  record: LockHolder,
+  asker: Asker,
+  { credentialId, warned }: { readonly credentialId: string; readonly warned: boolean },
+  now: number,
+): Promise<"removed" | "needsPasskey" | "missing" | "losesLock"> {
+  if (!warned && (await record.opensLockAlone(credentialId))) return "losesLock";
+  const removed = await removePasskey(db, asker, credentialId, now);
+  if (removed !== "needsPasskey") await record.dropLockWrap(credentialId);
+  return removed;
+}
+
 export const newPasskeyNotice = (to: string, accountURL: string) => ({
   to,
   subject: "A passkey was added to your Kipi account",

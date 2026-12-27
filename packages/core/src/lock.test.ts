@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { Box, Lock, LOCK_SALT, WrappingKey } from "./lock.ts";
 import type { LockedItem } from "./lock.ts";
 
-const NOTE = "01M8PASSPORT0000000000000A";
+const NOTE = "01M8PASSPQRT0000000000000A";
 const ITEM: LockedItem = {
   details: {
     number: "XK1234567",
@@ -54,7 +54,7 @@ describe("Kipi's lock", () => {
     const { details, scan } = await lock.seal(NOTE, ITEM);
     const elsewhere = await (await Lock.make()).seal(NOTE, ITEM);
     const parts = { lockId: lock.id, details, scan };
-    await expect(lock.openItem("01M8PASSPORT0000000000000B", parts)).rejects.toMatchObject(REFUSED);
+    await expect(lock.openItem("01M8PASSPQRT0000000000000B", parts)).rejects.toMatchObject(REFUSED);
     await expect(lock.openItem(NOTE, { ...parts, details: scan ?? details })).rejects.toMatchObject(REFUSED);
     await expect(lock.openItem(NOTE, { ...parts, scan: details })).rejects.toMatchObject(REFUSED);
     await expect(lock.openItem(NOTE, elsewhere)).rejects.toMatchObject(REFUSED);

@@ -137,6 +137,7 @@ export const backupCases: Record<string, Case> = {
       notes: before.notes.length,
       versions: before.past.length,
       files: 2,
+      locked: 0,
       unchecked: 0,
       secrets: ["portal.tum"],
     });
@@ -271,7 +272,7 @@ export const backupCases: Record<string, Case> = {
       ok("error" in answer, JSON.stringify(changed).slice(0, 200));
       return answer.error;
     };
-    match(why({ format: 2 }), /newer Kipi/);
+    match(why({ format: 3 }), /newer Kipi/);
     match(why({ notes: "x" }), /isn't one Kipi wrote/);
     match(why({ notes: [note, note] }), /id is wrong/);
     match(why({ notes: [{ ...note, raw: other.raw }] }), /isn't the note/);

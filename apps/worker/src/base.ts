@@ -173,8 +173,17 @@ import {
   usageOf,
   writeDiary,
   keepTyped,
+  addWrap,
+  dropWrap,
+  isLockedScan,
+  keepLocked,
+  lockedItem,
+  lockWraps,
+  opensAlone,
+  refuseLock,
+  scanName,
 } from "@kipi/base";
-import type { IndexHealth, Job, Sample, TypedNote, Written } from "@kipi/base";
+import type { IndexHealth, Job, LockWrap, NewLocked, Sample, TypedNote, Written } from "@kipi/base";
 import type {
   Agent,
   CompanyProject,
@@ -910,7 +919,10 @@ export class Base extends DurableObject<Env> {
 
   /** The files the record lists whose bytes aren't in storage. A backup says so up front and names them inside. */
   async #missingFiles(): Promise<Set<string>> {
-    const files = this.sql.all<{ sha256: string; r2Key: string }>("SELECT sha256, r2Key FROM files");
+    const files = this.sql.all<{ sha256: string; r2Key: string }>(
+      `SELECT sha256, r2Key FROM files
+       UNION ALL SELECT scan, scanKey FROM lock_items WHERE scan IS NOT NULL`,
+    );
     const there = new Set<string>();
     let cursor: string | undefined;
     do {
@@ -976,11 +988,15 @@ export class Base extends DurableObject<Env> {
       const object = await this.env.BLOBS.get(this.#blobKey(id));
       return object ? unseal(key, new Uint8Array(await object.arrayBuffer()), `file:${id}`) : undefined;
     };
+    const openBox = async (digest: string) => {
+      const object = await this.env.BLOBS.get(this.#blobKey(scanName(digest)));
+      return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
+    };
     const { readable, writable } = new IdentityTransformStream();
     const send = async () => {
       const writer = writable.getWriter();
       try {
-        for await (const piece of zipping(contents(draft, this.env.SIGNING_SECRET, open)))
+        for await (const piece of zipping(contents(draft, this.env.SIGNING_SECRET, open, openBox)))
           await writer.write(piece);
         await writer.close();
       } catch (error) {
@@ -1017,14 +1033,18 @@ export class Base extends DurableObject<Env> {
     return { sent: [...sentFiles(this.sql, (id) => this.#blobKey(id)).keys()] };
   }
 
+  /** Takes one of a backup's files, or with `locked` a scan's box, which is kept as it is. */
   async restoreFile(
     id: string,
     bytes: Uint8Array,
     caller: Caller,
+    locked = false,
   ): Promise<{ readonly sent: true } | { readonly error: string } | Forbidden> {
     const refused = this.#notPerson(caller);
     if (refused) return refused;
-    const { sha256, sealed } = sealFile(await this.dataKey(), bytes);
+    const { sha256, sealed } = locked
+      ? { sha256: scanName(digestOf(bytes)), sealed: bytes }
+      : sealFile(await this.dataKey(), bytes);
     const r2Key = this.#blobKey(sha256);
     return this.#onBlob(r2Key, async () => {
       const open = restoring(this.sql, Date.now());
@@ -1504,7 +1524,7 @@ export class Base extends DurableObject<Env> {
     await Promise.all(
       blobsDue(this.sql, now).map(({ r2Key, sha256 }) =>
         this.#onBlob(r2Key, async () => {
-          if (!getFile(this.sql, sha256)) await this.deleteBlob(r2Key);
+          if (!getFile(this.sql, sha256) && !isLockedScan(this.sql, sha256)) await this.deleteBlob(r2Key);
           blobGone(this.sql, r2Key);
         }).catch((error: unknown) => {
           console.error("blob delete failed", error);
@@ -1660,6 +1680,74 @@ export class Base extends DurableObject<Env> {
       id: fileId(await this.dataKey(), bytes),
       opens: getConnection(this.sql, connectionId)?.filesOpenSince !== undefined,
     };
+  }
+
+  /** Kipi's lock, for the person's own page to open: what each passkey opens it with, sealed. */
+  lock(caller: Caller): { readonly wraps: Array<LockWrap> } | Forbidden {
+    return this.#lockRefused(caller) ?? { wraps: lockWraps(this.sql) };
+  }
+
+  /** Keeps a passport or an ID the page sealed. `scan` is a box too, so its bytes go to storage as they came. */
+  async keepLocked(
+    item: Omit<NewLocked, "scan">,
+    scan: Uint8Array | null,
+    caller: Caller,
+  ): Promise<{ readonly noteId: string } | { readonly error: string } | Forbidden> {
+    const refused = this.#lockRefused(caller);
+    if (refused) return refused;
+    const bytes = scan?.byteLength ?? 0;
+    const full = overLimit(this.sql, Date.now(), { notes: 1, bytes });
+    if (full !== undefined) return { error: full };
+    const name = scan && scanName(digestOf(scan));
+    const key = name && this.#blobKey(name);
+    if (scan && key) await this.env.BLOBS.put(key, scan);
+    const ctx = this.context(caller);
+    const before = currentSeq(this.sql);
+    const kept =
+      "status" in ctx
+        ? ctx
+        : keepLocked(this.sql, { ...item, scan: name && key ? { name, key, bytes } : null }, ctx);
+    this.changed(before);
+    if (name && key && !isLockedScan(this.sql, name)) await this.env.BLOBS.delete(key);
+    return kept;
+  }
+
+  /** One locked item's box, and whether there is a scan to ask for. */
+  lockedItem(
+    noteId: string,
+    caller: Caller,
+  ): { readonly lockId: string; readonly details: string; readonly scan: boolean } | Forbidden | undefined {
+    const refused = this.#lockRefused(caller);
+    if (refused) return refused;
+    const item = lockedItem(this.sql, noteId);
+    return item && { lockId: item.lockId, details: item.details, scan: item.scan !== null };
+  }
+
+  async lockedScan(noteId: string, caller: Caller): Promise<Uint8Array | Forbidden | undefined> {
+    const refused = this.#lockRefused(caller);
+    if (refused) return refused;
+    const key = lockedItem(this.sql, noteId)?.scanKey;
+    const object = key ? await this.env.BLOBS.get(key) : null;
+    return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
+  }
+
+  addLockWrap(wrap: LockWrap, caller: Caller): ReturnType<typeof addWrap> {
+    const ctx = this.context(caller);
+    return "status" in ctx ? ctx : addWrap(this.sql, wrap, ctx);
+  }
+
+  /** Whether taking this passkey away leaves something locked that nobody could open (index.ts, passkey removal). */
+  opensLockAlone(credentialId: string): boolean {
+    return opensAlone(this.sql, credentialId);
+  }
+
+  dropLockWrap(credentialId: string): void {
+    dropWrap(this.sql, credentialId);
+  }
+
+  #lockRefused(caller: Caller): Forbidden | undefined {
+    const ctx = this.context(caller);
+    return "status" in ctx ? ctx : refuseLock(this.sql, ctx);
   }
 
   secrets(caller: Caller): Array<SecretView> | Forbidden {

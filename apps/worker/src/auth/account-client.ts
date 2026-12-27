@@ -130,8 +130,16 @@ document.getElementById("add-passkey").onclick = run(async () => {
 for (const button of document.querySelectorAll("[data-passkey]")) {
   button.onclick = run(async () => {
     if (!confirm("Remove this passkey? It can't sign in or approve anything after this. Remove it from your device's passkeys too.")) return;
-    const remove = () => fetch("/account/passkeys/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credentialId: button.dataset.passkey }) });
+    let losesLock = false;
+    const remove = () => fetch("/account/passkeys/remove", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ credentialId: button.dataset.passkey, losesLock }) });
     let res = await remove();
+    // The last one that opens a locked passport: that is said before anything goes.
+    const refused = res.status === 409 ? await res.clone().json().catch(() => ({})) : {};
+    if (refused.losesLock) {
+      if (!confirm(refused.error + " Remove it anyway?")) return;
+      losesLock = true;
+      res = await remove();
+    }
     // One that can approve goes only with a passkey check just now.
     if (res.status === 403 && (await res.clone().json().catch(() => ({}))).needsPasskey) {
       await kipiAuth.ready;

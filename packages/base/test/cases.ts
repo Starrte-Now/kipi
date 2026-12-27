@@ -36,6 +36,7 @@ import { ingestCases } from "./ingest-cases.ts";
 import { keptCases } from "./kept-cases.ts";
 import { dayCases } from "./day-cases.ts";
 import { laptopCases } from "./laptop-cases.ts";
+import { lockCases } from "./lock-cases.ts";
 import { linksCases } from "./links-cases.ts";
 import { mutateCases } from "./mutate-cases.ts";
 import { orcidCases } from "./orcid-cases.ts";
@@ -91,6 +92,8 @@ const ALL_TABLES = [
   "kept_projects",
   "landed",
   "last_searches",
+  "lock_items",
+  "lock_wraps",
   "meta",
   "notes",
   "orcid_works",
@@ -176,6 +179,7 @@ export const cases: Record<string, Case> = {
   ...fillCases,
   ...ingestCases,
   ...linksCases,
+  ...lockCases,
   ...remindersCases,
   ...papersCases,
   ...profilesCases,

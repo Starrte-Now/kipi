@@ -59,6 +59,7 @@ async function viewer(id: string) {
           baseId: ownId,
           checked: async () => ({ passkey: false }),
           approval: async () => undefined,
+          passkeys: async () => [],
           usage: {
             add: async () => {},
             set: async () => {},

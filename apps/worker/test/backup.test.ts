@@ -1,7 +1,3 @@
-import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ulid } from "@kipi/core";
@@ -10,10 +6,16 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { bundleWorker } from "../../../scripts/bundle-worker.ts";
 import { Miniflare } from "../../../scripts/miniflare.ts";
+import {
+  digestOf,
+  download as downloadFrom,
+  ORIGIN,
+  post as postTo,
+  send as sendTo,
+  signed as signedIn,
+} from "./backups.ts";
 import { recordStub } from "./record.ts";
 
-const ORIGIN = "https://kipi.test";
-const Challenge = type({ needsApproval: "true", challenge: "string" });
 const Index = type({
   notes: type({ path: "string", raw: "string" }).array(),
   files: type({ id: "string", digest: "string", in: "string" }).array(),
@@ -21,9 +23,7 @@ const Index = type({
 });
 
 let mf: Miniflare;
-let dir: string;
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "kipi-backup-"));
   mf = new Miniflare({
     modules: true,
     script: await bundleWorker(join(import.meta.dirname, "harness.ts")),
@@ -37,58 +37,15 @@ beforeAll(async () => {
   });
   await (await mf.getSecretsStoreSecretAPI("VAULT_KEY"))().create("x".repeat(43));
 });
-afterAll(async () => {
-  await mf.dispose();
-  rmSync(dir, { recursive: true, force: true });
-});
+afterAll(() => mf.dispose());
 
-const send = (
-  user: string,
-  path: string,
-  init: { method?: string; body?: string | Uint8Array; passkey?: string } = {},
-) =>
-  mf.dispatchFetch(`${ORIGIN}${path}`, {
-    method: init.method ?? "GET",
-    headers: { cookie: `user=${user}${init.passkey ? `; proof=${init.passkey}` : ""}`, origin: ORIGIN },
-    ...(init.body !== undefined && { body: init.body }),
-  });
-const post = (user: string, path: string, body: object = {}) =>
-  send(user, path, { method: "POST", body: JSON.stringify(body) });
-
-/** Asks, signs what comes back as the site does, and asks again. */
-async function signed(user: string, path: string, body: object = {}) {
-  const asked = await post(user, path, body);
-  expect(asked.status, await asked.clone().text()).toBe(409);
-  const { challenge } = Challenge.assert(await asked.json());
-  return send(user, path, {
-    method: "POST",
-    body: JSON.stringify({ ...body, challenge }),
-    passkey: challenge,
-  });
-}
-
-const UNZIP = `import json, sys, zipfile
-z = zipfile.ZipFile(sys.argv[1])
-assert z.testzip() is None
-z.extractall(sys.argv[2])
-print(json.dumps(z.namelist()))`;
-
-async function download(user: string) {
-  const { token } = type({ token: "string" }).assert(await (await signed(user, "/api/backup")).json());
-  const zip = await send(user, `/api/backup/${token}`);
-  expect(zip.headers.get("content-disposition")).toMatch(/^attachment; filename="kipi-backup-.*\.zip"$/);
-  const [file, out] = [join(dir, `${user}.zip`), join(dir, user)];
-  writeFileSync(file, new Uint8Array(await zip.arrayBuffer()));
-  const names = type("string.json.parse")
-    .to("string[]")
-    .assert(execFileSync("python3", ["-I", "-c", UNZIP, file, out], { encoding: "utf8" }));
-  const read = (name: string) => readFileSync(join(out, name));
-  expect((await send(user, `/api/backup/${token}`)).status, "a download works once").toBe(404);
-  return { names, read, index: read("kipi-backup.json"), seal: read("kipi-backup.seal").toString() };
-}
+const send = (user: string, path: string, init?: Parameters<typeof sendTo>[3]) =>
+  sendTo(mf, user, path, init);
+const post = (user: string, path: string, body?: object) => postTo(mf, user, path, body);
+const signed = (user: string, path: string, body?: object) => signedIn(mf, user, path, body);
+const download = (user: string) => downloadFrom(mf, user);
 
 const PDF = new TextEncoder().encode("Northvale University\nCompilers A\n");
-const digestOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 async function lived(user: string) {
   const base = (await recordStub(mf))(user);

@@ -468,6 +468,7 @@ const fakeSiteSession =
         taken.add(taking);
         return { credentialId: `session-${user}`, counter: 0, assertion: JSON.stringify({ action }) };
       },
+      passkeys: async () => ["phone", "laptop"].map((credentialId) => ({ credentialId, addedAt: 0 })),
       usage: {
         add: async (_, events) => void siteUsage.push(...events),
         set: async () => {},

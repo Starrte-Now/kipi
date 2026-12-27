@@ -6,6 +6,8 @@ export interface Scenario {
   readonly empty?: boolean;
   readonly next?: string;
   readonly agent?: Grants;
+  /** For one that reads the clipboard: a browser has one for all its pages, and other scenarios copy meanwhile. */
+  readonly ownBrowser?: boolean;
   readonly steps: ReadonlyArray<Step>;
 }
 

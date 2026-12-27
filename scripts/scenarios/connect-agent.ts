@@ -4,6 +4,7 @@ import type { Scenario } from "./scenario.ts";
 export default {
   next: "/",
   agent: { level: "write", hold: "0" },
+  ownBrowser: true,
   steps: [
     {
       name: "agent setup is in Settings, whatever was put off",
@@ -20,9 +21,10 @@ export default {
       run: async (page) => {
         const origin = new URL(page.url()).origin;
         const show = (name: string) => page.getByRole("button", { name, exact: true }).click();
+        // The page's script fills this in. Before it has run, its buttons do nothing.
+        await page.waitForFunction(`document.getElementById("mcp-url").value !== ""`);
         await show("Another AI");
         const url = page.getByRole("textbox", { name: "Remote MCP URL" });
-        await page.waitForFunction(`document.getElementById("mcp-url").value !== ""`);
         const mcp = await url.inputValue();
         if (mcp !== `${origin}/mcp`)
           throw new Error(`wrong MCP origin: ${JSON.stringify(mcp)} on ${page.url()}`);

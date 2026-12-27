@@ -15,6 +15,9 @@ import type { Grants, Scenario } from "./scenarios/scenario.ts";
 
 const STEP_MS = 15_000;
 
+/** All of them at once kept a CI runner so busy that signing in took longer than a step may. */
+const AT_ONCE = 12;
+
 export type ScenarioName = keyof typeof SCENARIOS;
 
 export const isScenario = (name: string): name is ScenarioName => Object.hasOwn(SCENARIOS, name);
@@ -26,7 +29,8 @@ export interface Outcome {
 }
 
 async function runScenario(
-  browser: Browser,
+  shared: Browser,
+  launch: () => Promise<Browser>,
   stage: string,
   name: ScenarioName,
   evidence: string | undefined,
@@ -35,6 +39,7 @@ async function runScenario(
   const suffix = `-${Date.now().toString(36)}`;
   const tag = name.slice(0, TAG_MAX - suffix.length - 2) + suffix;
   const { origin, url, token } = await signInLink(stage, { as: tag, next: scenario.next });
+  const browser = scenario.ownBrowser ? await launch() : shared;
   const contexts: Array<BrowserContext> = [];
   const pageFor = async (as: string) => {
     const context = await browser.newContext();
@@ -111,6 +116,7 @@ async function runScenario(
     return { name, failure, ...(inSteps && { step: current }) };
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
+    if (browser !== shared) await browser.close();
   }
 }
 
@@ -119,10 +125,19 @@ export async function runScenarios(
   names: ReadonlyArray<ScenarioName>,
   opts: { readonly headed?: boolean | undefined; readonly evidence?: string | undefined } = {},
 ): Promise<Array<Outcome>> {
-  const browser = await chromium.launch({ headless: !opts.headed });
+  const launch = () => chromium.launch({ headless: !opts.headed });
+  const browser = await launch();
   try {
     const all = names.length > 0 ? names : Object.keys(SCENARIOS).filter(isScenario);
-    return await Promise.all(all.map((name) => runScenario(browser, stage, name, opts.evidence)));
+    const waiting = [...all];
+    const outcomes: Array<Outcome> = [];
+    await Promise.all(
+      Array.from({ length: AT_ONCE }, async () => {
+        for (let name = waiting.shift(); name; name = waiting.shift())
+          outcomes.push(await runScenario(browser, launch, stage, name, opts.evidence));
+      }),
+    );
+    return outcomes;
   } finally {
     await browser.close();
   }

@@ -29,6 +29,8 @@ export interface Bound {
 export interface ApprovalPasskey {
   readonly credentialId: string;
   readonly addedAt: number;
+  /** How a browser reaches it, so it asks for the right device. */
+  readonly transports?: ReadonlyArray<string>;
 }
 
 export interface Asker {
@@ -103,6 +105,7 @@ export const approvalPasskeys = async (db: Db, userId: string): Promise<Array<Ap
   (await rows(db, userId)).map((row) => ({
     credentialId: row.credentialId,
     addedAt: new Date(row.createdAt).getTime(),
+    transports: transportsOf(row),
   }));
 
 async function remember(db: Db, asker: Asker, challenge: string, now: number) {

@@ -78,6 +78,7 @@ it("opens the kinds under a finger that holds the disc, and goes to the one it l
   await page.viewport(390, 844);
   await using screen = await render(ui(uses(idOf(0), idOf(4))));
   const map = screen.getByRole("button", { name: /^Your notes/ });
+  await expect.element(map).toHaveAttribute("data-used");
   const touch = finger(map.element());
   await expect.element(screen.getByText("Hold the circle to go to a kind")).toBeVisible();
   touch.down();
@@ -86,7 +87,10 @@ it("opens the kinds under a finger that holds the disc, and goes to the one it l
   touch.to(papers.element());
   await expect.element(papers).toHaveAttribute("data-picked");
   await expect.element(screen.getByText("Claude used 1 of these 2 this week")).toBeVisible();
-  expect(map.element().querySelectorAll("[data-dim]:not([d=''])")).toHaveLength(2);
+  touch.to(screen.getByRole("link", { name: "Jobs 1" }).element());
+  await expect.element(map).not.toHaveAttribute("data-used");
+  touch.to(papers.element());
+  await expect.element(map).toHaveAttribute("data-used");
   touch.up(papers.element());
   await expect.poll(() => screen.router.state.location.hash).toBe("Paper");
   await expect.element(map).toHaveAttribute("aria-expanded", "false");
@@ -157,7 +161,7 @@ it("claims nothing of an AI until it is known", async () => {
   await using screen = await render(ui(undefined));
   await expect.element(screen.getByText("6 notes in your record")).toBeVisible();
   await screen.rerender(ui({ connected: false }));
-  await expect.element(screen.getByText("6 notes. The ones your AI uses will light up.")).toBeVisible();
+  await expect.element(screen.getByText("6 notes. The ones your AI uses will be underlined.")).toBeVisible();
 });
 
 it("shows once how the disc is held, and goes nowhere", async () => {

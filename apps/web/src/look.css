@@ -2578,7 +2578,7 @@ button.home-ask:not(.switch, .primary) {
     overscroll-behavior: contain;
   }
 }
-/* What is going on, on a phone: the record as a disc of dots, and said in a few sentences (Brief.tsx) */
+/* What is going on, on a phone: Kipi's mark, and the record in a few sentences (Brief.tsx) */
 .brief {
   position: relative;
   padding-bottom: 14px;
@@ -2595,7 +2595,7 @@ button.home-ask:not(.switch, .primary) {
   line-height: 1.3;
   text-wrap: balance;
 }
-/* The dot says what the amber in the disc means. Drawn behind the words, it's never left at the end of a line. */
+/* The dot says what the amber in the mark means. Drawn behind the words, it's never left at the end of a line. */
 .brief-said b {
   padding-left: 13px;
   background: radial-gradient(circle, var(--amber) 3.6px, transparent 4.2px) 0 50% / 8px 8px no-repeat;
@@ -2617,8 +2617,9 @@ button.brief-map:not(.switch, .primary) {
   height: 120px;
   padding: 0;
   border-radius: 50%;
-  background: var(--fg);
-  color: var(--bg);
+  /* Seen through the mark's holes. */
+  background: var(--bg);
+  color: var(--fg);
   transform-origin: 0 0;
   /* The finger that holds it goes on to slide, which mustn't scroll the page or select its words. */
   touch-action: none;
@@ -2652,19 +2653,13 @@ button.brief-map:not(.switch, .primary) {
   box-shadow: 0 0 0 1px var(--fg-faint);
   pointer-events: none;
 }
-.brief-map svg {
+button.brief-map[data-used]:not(.switch, .primary) {
+  background: radial-gradient(circle at 69% 69%, var(--amber) 14px, var(--bg) 14.5px);
+}
+.brief-map .mark {
   display: block;
   width: 100%;
   height: 100%;
-}
-.brief-map path {
-  fill: currentColor;
-}
-.brief-map [data-used] {
-  fill: var(--amber);
-}
-.brief-map [data-dim] {
-  opacity: 0.16;
 }
 /* The kinds, in place of the page down to the tabs. They share the height, so a finger reaches every one. */
 .brief-kinds {
@@ -2732,9 +2727,6 @@ button.brief-map:not(.switch, .primary) {
     transition:
       color var(--base) var(--ease),
       translate var(--base) var(--ease);
-  }
-  .brief-map path {
-    transition: opacity var(--base) var(--ease);
   }
   @supports (animation-timeline: scroll()) {
     @keyframes brief-into-mark {

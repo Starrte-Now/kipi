@@ -258,7 +258,7 @@ html:has(.story).js:not(.calm) {
 
 /* Safari colours its own bars like whatever is at the window's edge, which on the first screen is white paper. */
 @media (pointer: coarse) {
-  body::after {
+  body:has(.lnav:not(.on))::after {
     content: "";
     position: fixed;
     inset: auto 0 0;

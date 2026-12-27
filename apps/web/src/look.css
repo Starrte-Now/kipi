@@ -5575,11 +5575,18 @@ button.reader-copy {
   }
 }
 
-/* A word about what just happened, at the top, where the hand isn't. */
+/* A word about what just happened, at the top, where the hand isn't. It comes out from under the bar and never sits on
+   it: a press there is meant for the bar. */
 .toasts {
   width: min(420px, calc(100vw - 24px));
   height: var(--toast-front-height);
-  margin-top: 14px;
+  margin-top: 74px;
+  clip-path: inset(-6px -60px -80px);
+}
+@media (max-width: 760px) {
+  .toasts {
+    margin-top: 70px;
+  }
 }
 .toasts[data-expanded] {
   height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 10px);

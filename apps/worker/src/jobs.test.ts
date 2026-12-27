@@ -1,6 +1,7 @@
 import { jobRecord } from "../test/job-record.ts";
 import { WORD } from "@kipi/base";
 import type { ChunkInput, Extracted, NoteRow } from "@kipi/base";
+import { scan } from "@kipi/core";
 import { expect, it } from "vite-plus/test";
 
 import { docx, p } from "../../../packages/base/test/docx.ts";
@@ -159,6 +160,40 @@ it("gives a CV's printed text its pages beside its headshot, and invisible text 
   expect(installed.get("flate")).toMatchObject({ more: true, pageImages: false, pages: ["\n"] });
   expect(installed.get("corrupt")).toEqual({ text: undefined, pages: undefined, pageImages: false });
   expect(embedded).toEqual(["title: none | text: [document · page 1]\nHobbies: chess"]);
+});
+
+it("never takes a PDF's fingerprint for a bank account number, which one in about two thousand look like", async () => {
+  let installed: Extracted | undefined;
+  const record = {
+    ...jobRecord,
+    jobInput: async (): Promise<JobWork> => ({ ...PDF, sha256: "cb52bb67c47f0b80".repeat(4) }),
+    installFile: async (_: string, extracted: Extracted) => {
+      installed = extracted;
+      return "installed" as const;
+    },
+  };
+  await consume(
+    { messages: [{ body: { base: "ada", jobId: "1" }, ack: () => {}, retry: () => {} }] },
+    {
+      BASE: { idFromString: (id: string) => id, get: () => record },
+      OCR: { read: async () => undefined },
+      AI: {
+        toMarkdown: async ({ name }: MarkdownDocument) => ({
+          id: "1",
+          name,
+          mimeType: "application/pdf",
+          tokens: 1,
+          format: "markdown" as const,
+          data: `# ${name}\n## Contents\n### Page 1\nHobbies: chess\n`,
+        }),
+        run: async (_model: string, { input }: { input: Array<string> }) => ({
+          data: input.map(() => ({ embedding: [1, 0, 0] })),
+        }),
+      },
+    },
+  );
+  expect(installed?.text).toContain("Hobbies: chess");
+  expect(scan(installed?.text ?? "")).toEqual([]);
 });
 
 it("shows an agent a PDF's rows whole, and has the checks read both readings", async () => {

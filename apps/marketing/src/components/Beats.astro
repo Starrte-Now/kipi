@@ -1,0 +1,6 @@
+---
+// Where the page comes to rest in a pinned scene: one for each animation (scripts/clock.ts).
+interface Props { n: number }
+const { n } = Astro.props;
+---
+{Array.from({ length: n }, (_, i) => <i class="beat" style={`--i:${i}`} aria-hidden="true"></i>)}

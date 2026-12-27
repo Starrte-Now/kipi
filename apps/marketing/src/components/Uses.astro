@@ -1,0 +1,11 @@
+---
+// The use cases: the list on the left, and on the right the one you point at. The header has it, and so does /use-cases.
+import { PARTS, USES } from "../uses.ts";
+interface Props { here?: string; full?: boolean }
+const { here, full = false } = Astro.props;
+const first = here ?? USES[0].slug;
+---
+<div class="uses">
+  <div class="cols">{PARTS.map(({ part, uses }) => <div>{full ? <h2>{part}</h2> : <p>{part}</p>}<ul>{uses.map(({ slug, name, lede }) => <li><a href={`/use-cases/${slug}`} data-use={slug} class:list={{ on: slug === first }} aria-current={here === slug ? "page" : undefined}><b>{name}</b>{full && <span>{lede}</span>}</a></li>)}</ul></div>)}</div>
+  <div class="views" aria-hidden="true">{USES.map(({ slug, say, get, from, lede }) => <a href={`/use-cases/${slug}`} tabindex="-1" data-view={slug} class:list={{ on: slug === first }}><span class="sheet"><span class="me">{say}</span><span class="got disp">{get}</span><span class="src"><i></i>{from}</span></span><span class="how">{lede}<svg viewBox="0 0 24 24"><path d="M4 12h15M13 5.5 19.5 12 13 18.5" /></svg></span></a>)}</div>
+</div>

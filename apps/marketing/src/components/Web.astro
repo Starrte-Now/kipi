@@ -1,4 +1,5 @@
 ---
+import Beats from "./Beats.astro";
 // How it fits together: the apps you use, the AIs that read them, and what Kipi keeps. Kipi never reads the apps itself,
 // so each fact goes through an AI. At night the same three places turn into bots, which read nothing here and answer from Kipi.
 import antigravity from "../icons/antigravity.svg?url";
@@ -41,8 +42,9 @@ const LINES = [
 ];
 ---
 <section class="web" aria-label="How Kipi connects to your apps and your AIs">
-  <h2 class="disp">Your apps talk. Your AI listens. Kipi remembers.</h2>
+  <Beats n={3} />
   <div class="pin">
+    <h2 class="disp">Your apps talk. Your AI listens. Kipi remembers.</h2>
     <div class="says">{LINES.map((line) => <p class="disp">{line}</p>)}</div>
     <div class="map">
       <svg class="ways" aria-hidden="true"></svg>

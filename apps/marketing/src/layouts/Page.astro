@@ -1,0 +1,46 @@
+---
+// A page that isn't the landing page: the same header, footer and background, and nothing pinned.
+import "@fontsource-variable/funnel-display/wght.css";
+import "@fontsource-variable/funnel-sans/wght.css";
+import displayFont from "@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url";
+import "../styles/site.css";
+import "../styles/menu.css";
+import "../styles/uses.css";
+import Foot from "../components/Foot.astro";
+import Nav from "../components/Nav.astro";
+interface Props { title: string; description: string; path: string; here?: string }
+const { title, description, path, here } = Astro.props;
+const APP: string = import.meta.env.PUBLIC_APP_ORIGIN ?? "http://localhost:1337";
+const SITE = "https://keepkipi.com";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#000000" />
+  <link rel="canonical" href={`${SITE}${path}`} />
+  <link rel="icon" href="/favicon.png" />
+  <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={`${SITE}${path}`} />
+  <meta property="og:image" content={`${SITE}/og.png`} />
+  <script is:inline>
+    document.documentElement.classList.add("js");
+    let theme;
+    try { theme = localStorage.getItem("kipi:theme"); } catch {}
+    if (theme === "white" || (!theme && matchMedia("(prefers-color-scheme: light)").matches)) document.documentElement.dataset.theme = "white";
+  </script>
+</head>
+<body>
+  <Nav app={APP} here={here} />
+  <main class="page"><slot /></main>
+  <Foot />
+  <script>
+    import "../scripts/page.ts";
+  </script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 ---
+import Beats from "./Beats.astro";
 // One working day on five screens. What's said on the phone at 11:02 is used by every screen after it. The job is the one the CV was for, and is made up.
 const MOMENTS = [
   { time: "07:40", where: "On the train", line: "Your phone knows what you planned on your laptop." },
@@ -10,8 +11,9 @@ const MOMENTS = [
 ];
 ---
 <section class="day" aria-label="One day with Kipi">
-  <h2 class="disp">One day. Nothing explained twice.</h2>
+  <Beats n={6} />
   <div class="pin">
+    <h2 class="disp">One day. Nothing explained twice.</h2>
     <svg class="sky" aria-hidden="true"><path /></svg>
     <p class="clock disp" aria-hidden="true"><b>0</b><b>7</b><i>:</i><b>4</b><b>0</b></p>
     <ol>

@@ -1,0 +1,20 @@
+---
+import Mark from "./Mark.astro";
+import Uses from "./Uses.astro";
+interface Props { app: string; here?: string }
+const { app, here } = Astro.props;
+---
+<header class="lnav">
+  <a class="brand" href="/"><Mark />Kipi</a>
+  <button type="button" class="theme" aria-label="Use the cream background"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="currentColor" d="M10 2.8a7.2 7.2 0 0 1 0 14.4z"/></svg></button>
+  <details class="menu">
+    <summary class="btn txt">Use cases<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg></summary>
+    <nav aria-label="Use cases">
+      <Uses here={here} />
+      <a class="every" href="/use-cases">See them all</a>
+    </nav>
+  </details>
+  <a class="btn txt" href="/#pricing">Pricing</a>
+  <a class="btn txt si" href={app}>Sign in</a>
+  <a class="btn alt" href={app}><span class="long">Start your memory</span><span class="short">Start</span></a>
+</header>

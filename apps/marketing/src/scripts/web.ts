@@ -1,6 +1,7 @@
 // Your apps, your AIs and Kipi, scrubbed by scroll. Each fact leaves its app, goes through an AI and into
 // Kipi, which writes it down. A line is there only once something has gone along it. Then the apps
 // leave, each AI's tile turns over into a bot, and one of the bots answers from Kipi.
+import type { Layout } from "./layout.ts";
 import { easeInOut, easeOut, one, progress } from "./math.ts";
 
 interface Point {
@@ -8,11 +9,9 @@ interface Point {
   readonly y: number;
 }
 export interface Web {
-  readonly size: (width: number, height: number, wide: boolean) => void;
-  readonly draw: (scrolled: number) => void;
+  readonly size: (layout: Layout) => void;
+  readonly draw: (scrolled: number, pinned: { readonly from: number; readonly length: number }) => void;
   readonly hub: HTMLElement;
-  /** Where the pinned part starts and how far it scrolls. */
-  readonly span: () => { readonly from: number; readonly length: number };
 }
 
 /** The scene's own clock. Each fact takes `TRIP`, and leaves `APART` after the one before. */
@@ -20,9 +19,9 @@ const FACTS = 0.8;
 const APART = 0.4;
 const TRIP = 0.75;
 /** When the apps leave and the tiles turn over, and when the bot in the middle is asked. */
-const OUT = 3.35;
-const ASK = 4.15;
-const END = 6.2;
+const OUT = 3.6;
+const ASK = 4.4;
+const END = 6.45;
 const BOT = 1;
 
 /** Shows a line as far as something has gone along it. */
@@ -33,7 +32,6 @@ const trace = (path: Element | undefined, drawn: number, seen: number) => {
 
 export function startWeb(): Web {
   const section = one(".web");
-  const heading = one("h2", section);
   const map = one(".map", section);
   const ways = one(".ways", map);
   const hub = one(".hub", map);
@@ -107,13 +105,7 @@ export function startWeb(): Web {
     el.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${scale})`;
   };
 
-  const span = () => ({
-    from: section.offsetTop + heading.offsetHeight,
-    length: section.offsetHeight - heading.offsetHeight - height,
-  });
-
-  function draw(scrolled: number) {
-    const { from, length } = span();
+  function draw(scrolled: number, { from, length }: { readonly from: number; readonly length: number }) {
     if (scrolled < from - height || scrolled > from + length + height) return;
     const at = progress(scrolled, from, from + length) * END;
     const coming = progress(scrolled, from - height * 0.55, from);
@@ -199,9 +191,9 @@ export function startWeb(): Web {
     put(hub, wide ? run(told, home, bot, answer) : run(told, home, gate, bot, answer));
   }
 
-  function size(w: number, h: number, isWide: boolean) {
-    [height, wide] = [h, isWide];
-    map.style.fontSize = `${wide ? Math.min(h / 62, w / 100) : Math.min(map.clientHeight / 59, w / 35)}px`;
+  function size({ kind, width: w, height: h, page }: Layout) {
+    [height, wide] = [h, kind === "wide"];
+    map.style.fontSize = `${wide ? Math.min(h / 62, w / 100) : Math.min(map.clientHeight / 59, page.width / 35)}px`;
     tiles = ais.map(([face]) => (face ? middle(face.tile) : home));
     // The logo's last hole, where the amber dot sits.
     mark = middle(logo);
@@ -232,5 +224,5 @@ export function startWeb(): Web {
     saving = paths.slice(starts.length, -2);
     [asking, telling] = paths.slice(-2);
   }
-  return { size, draw, hub, span };
+  return { size, draw, hub };
 }

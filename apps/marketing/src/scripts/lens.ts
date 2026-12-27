@@ -1,5 +1,7 @@
-// The divider between what you see and what Claude sees. It opens as you scroll to it, then it's yours to drag.
-import { easeInOut, inputAt, lerp, one, progress } from "./math.ts";
+// The divider between what you see and what Claude sees. It opens when you get to it, then it's yours to drag.
+import { easeInOut, inputAt, lerp, one, play, progress } from "./math.ts";
+
+const EDGE = 34;
 
 export function startLens(still: boolean, changed: () => void): { readonly onScroll: () => void } {
   const lens = one(".lens");
@@ -7,8 +9,9 @@ export function startLens(still: boolean, changed: () => void): { readonly onScr
   const hidden = [...lens.querySelectorAll<HTMLElement>(".no")];
   const grab = one(".grab", lens);
   const notes = one(".claude dl", lens);
-  /** Nearly all the way across, just before the first note, so what's hidden is what you see. */
-  const rest = () => (notes.offsetLeft / 2 / lens.offsetWidth) * 100;
+  /** Nearly all the way across, just before the first note, so what's hidden is what you see. Never at a phone's own edge,
+      where a drag goes back a page. */
+  const rest = () => (Math.max(notes.offsetLeft / 2, EDGE - lens.offsetLeft) / lens.offsetWidth) * 100;
   /** How far from the divider the dot was taken hold of. */
   let off = 0;
   let held = still;
@@ -21,7 +24,6 @@ export function startLens(still: boolean, changed: () => void): { readonly onScr
     for (const [i, el] of hidden.entries()) el.style.setProperty("--in", String(shown[i] ?? 1));
     range.value = String(percent);
   };
-  if (still) set(rest());
 
   range.addEventListener("input", () => {
     held = true;
@@ -49,11 +51,17 @@ export function startLens(still: boolean, changed: () => void): { readonly onScr
     if (lens.hasPointerCapture(event.pointerId)) drag(event);
   });
 
+  set(still ? rest() : 100);
+  let opened = still;
   return {
     onScroll: () => {
-      if (held) return;
-      const { top } = lens.getBoundingClientRect();
-      set(lerp(100, rest(), easeInOut(progress(top, innerHeight * 0.62, innerHeight * 0.24))));
+      if (opened || (lens.closest("section") ?? lens).getBoundingClientRect().top > innerHeight * 0.4) return;
+      opened = true;
+      play(1.5, (t) => {
+        if (held) return;
+        set(lerp(100, rest(), easeInOut(t)));
+        changed();
+      });
     },
   };
 }

@@ -11,8 +11,14 @@ import displayFont from "@fontsource-variable/funnel-display/files/funnel-displa
 import "../styles/paper.css";
 import "../styles/site.css";
 import "../styles/memory.css";
+import "../styles/menu.css";
+import "../styles/beats.css";
+import "../styles/book.css";
 import Day from "../components/Day.astro";
 import Notes from "../components/Notes.astro";
+import Beats from "../components/Beats.astro";
+import Foot from "../components/Foot.astro";
+import Nav from "../components/Nav.astro";
 import Web from "../components/Web.astro";
 import Mark from "../components/Mark.astro";
 import Cv from "../components/papers/Cv.astro";
@@ -89,13 +95,7 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
 </head>
 <body>
   <Patterns />
-  <header class="lnav">
-    <a class="brand" href="/"><Mark />Kipi</a>
-    <button type="button" class="theme" aria-label="Use the cream background"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="currentColor" d="M10 2.8a7.2 7.2 0 0 1 0 14.4z"/></svg></button>
-    <a class="btn txt" href="#pricing">Pricing</a>
-    <a class="btn txt si" href={APP}>Sign in</a>
-    <a class="btn alt" href={APP}>Start your memory</a>
-  </header>
+  <Nav app={APP} />
   <i id="dot" aria-hidden="true"></i>
   <main>
     <section class="hero">
@@ -107,6 +107,7 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
     </section>
 
     <section class="story" aria-label="How it works">
+      <Beats n={8} />
       <div class="stage">
         <canvas class="memory" aria-hidden="true"></canvas>
         <div class="desk" aria-hidden="true">
@@ -116,11 +117,11 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
           {FLIES.map((name) => <div class="fly" data-fly={name}></div>)}
         </div>
         <div class="asks">{ASKS.map(({ part, q, a }, i) => <div class="ask" data-ask={i}><p class="part">{part}</p><h3 class="disp" aria-label={q}>{q.split(" ").map((word) => <><i aria-hidden="true">{word}</i>{" "}</>)}</h3><p class="answer">{a}</p></div>)}</div>
-        <ol class="caps disp"><li>What you know is all over the place.</li><li>Kipi keeps it together.</li><li>Save it on one machine.</li><li>It's on all of them.</li></ol>
+        <ol class="caps disp"><li>What you know is all over the place<i class="stop" data-stop="place"></i></li><li>Kipi keeps it together.</li><li>Save it on one machine.</li><li>It's on all of them.</li></ol>
       </div>
     </section>
 
-    <section class="quiet"><div><p class="one disp roll"><span>On your laptop.</span><span>On your phone.</span><span>In any browser.</span><span>In any AI.</span></p><p class="two disp">The same memory<i class="stop" data-stop="quiet"></i></p></div></section>
+    <section class="quiet"><Beats n={1} /><div><p class="one disp roll"><span>On your laptop.</span><span>On your phone.</span><span>In any browser.</span><span>In any AI.</span></p><p class="two disp">The same memory<i class="stop" data-stop="quiet"></i></p></div></section>
 
     <Notes />
 
@@ -135,7 +136,7 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
 
     <Day />
 
-    <section class="sec">
+    <section class="sec lens-section">
       <h2 class="disp">Each AI sees what you allow.</h2>
       <p class="lede">A new one starts with nothing. Health, money and IDs stay hidden until your passkey says otherwise.</p>
       <div class="lens">
@@ -146,9 +147,8 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
       </div>
     </section>
 
-    <section class="sec">
-      <ul class="facts"><li>On your computers it's a folder of files that opens offline.</li><li>On the web and your phone there's nothing to install.</li><li>Works with the Claude you already pay for, Codex, or any MCP client.</li></ul>
-      <h2 class="disp" id="pricing">Start free. Go Pro when you run out of room.</h2>
+    <section class="sec" id="pricing">
+      <h2 class="disp">Start free. Go Pro when you run out of room.</h2>
       <p class="lede">You pay for storage and sync. The thinking runs in the AI you already have.</p>
       <div class="plans">
         <article class="plan">
@@ -169,9 +169,11 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
           <div class="field" aria-hidden="true"><i class="dots"></i><i class="next" data-stop="cost"></i><b>Note 301</b></div>
         </article>
       </div>
+      <ul class="facts"><li>On your computers it's a folder of files that opens offline.</li><li>On the web and your phone there's nothing to install.</li><li>Works with the Claude you already pay for, Codex, or any MCP client.</li></ul>
     </section>
 
     <section class="close" aria-label="Start your memory">
+      <Beats n={1} />
       <div class="pin">
         <canvas class="mark-dots" aria-hidden="true"></canvas>
         <div class="logo" aria-hidden="true"><Mark /><i data-stop="logo"></i></div>
@@ -179,7 +181,7 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
       </div>
     </section>
   </main>
-  <footer class="lfoot"><span>Kipi</span><a href={`${GITHUB}/blob/main/docs/user/README.md`}>Docs</a><a href={`${GITHUB}/blob/main/docs/user/privacy.md`}>Privacy</a><a href={GITHUB}>GitHub</a></footer>
+  <Foot />
   <script>
     import "../scripts/landing.ts";
   </script>

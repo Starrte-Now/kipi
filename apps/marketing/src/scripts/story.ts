@@ -1,8 +1,12 @@
 // The page's one long scene. Six papers break into printed dots, the dots gather into a memory, a dot grows back into the
 // paper that answers each question, and one answer lands in three AIs. The amber dot runs through all of it.
+import { Clock } from "./clock.ts";
+import type { Leg, Scene } from "./clock.ts";
 import { Cloud, layout, loupe, MARK } from "./cloud.ts";
 import type { Disc, Dot } from "./cloud.ts";
 import { startDay } from "./day.ts";
+import { layoutOf } from "./layout.ts";
+import type { Kind } from "./layout.ts";
 import { startNotes } from "./notes.ts";
 import { startWeb } from "./web.ts";
 import { easeInOut, easeOut, lerp, one, progress } from "./math.ts";
@@ -28,7 +32,7 @@ interface Stop {
 const CAPTIONS = [
   [0.1, 0.215],
   [0.39, 0.462],
-  [0.905, 1.055],
+  [0.905, 1.085],
   [1.105, 3],
 ] as const;
 /** The sheet and the line that answer each question, and the part of the memory it comes from. */
@@ -55,7 +59,65 @@ const SAVE = {
 const SEND = { from: 1.075, step: 0.012, length: 0.085 } as const;
 const TAU = 75;
 
-const WIDE = matchMedia("(min-width: 821px)");
+/** The scenes in the page's order, cut into beats: how long each part takes, and where it gets to in the scene's own terms. */
+const share = (whole: number) => (seconds: number, at: number) => [seconds, at / whole] as const;
+const told = share(END);
+/** Where each question rests: answered, with its line still marked. */
+const answered = (i: number) => told(3.2, asked(i, 0.725));
+/** A scene with a title. It's `LEAD` screens long, and `screens` is the rest of it. */
+const LEAD = 0.6;
+const titled = (screens: number, end: number) => {
+  const whole = LEAD + screens;
+  const leg = (seconds: number, at: number) => [seconds, (LEAD + (at / end) * screens) / whole] as const;
+  return {
+    leg,
+    title: [
+      [1.3, 0.12 / whole],
+      [0.8, LEAD / whole],
+    ] as const,
+  };
+};
+const NOTES = titled(4.38, 6);
+const WEB = titled(5.08, 6.45);
+const DAY = titled(5.68, 5.75);
+/** One line of the scene, or one moment of the day, to a beat. */
+const BEATS = {
+  story: [
+    [told(1.1, 0.07), told(1.1, 0.185)],
+    [told(2.9, 0.446)],
+    [answered(0)],
+    [answered(1)],
+    [answered(2)],
+    [answered(3)],
+    [told(1.4, 0.9), told(1.7, 1.049), told(0.9, 1.07)],
+    [told(2.6, END)],
+  ],
+  quiet: [[[3.4, 1]]],
+  notes: [
+    [...NOTES.title, NOTES.leg(2.1, 1.48)],
+    [NOTES.leg(1.1, 2.3)],
+    [NOTES.leg(1.8, 3.22)],
+    [NOTES.leg(4.2, 6)],
+  ],
+  web: [[...WEB.title, WEB.leg(0.6, 0.5)], [WEB.leg(4, 3.4)], [WEB.leg(4.4, 6.45)]],
+  day: [
+    [...DAY.title, DAY.leg(0.9, 0.42)],
+    ...[1.42, 2.42, 3.42, 4.42, 5.75].map((at) => [DAY.leg(1.9, at)]),
+  ],
+  close: [[[3.2, 1]]],
+} satisfies Record<string, ReadonlyArray<ReadonlyArray<Leg>>>;
+type Name = keyof typeof BEATS;
+const NAMES = ["story", "quiet", "notes", "web", "day", "close"] as const satisfies ReadonlyArray<Name>;
+/** Each scene's length in screens. The first two and the last have no title. */
+const SCREENS: Record<Name, number> = {
+  story: 13.3,
+  quiet: 2.1,
+  notes: 4.38,
+  web: 5.08,
+  day: 5.68,
+  close: 2,
+};
+
 const stopAt = (name: string) => one(`[data-stop=${name}]`);
 const boxOf = (el: Element) => () => el.getBoundingClientRect();
 const downPage = (el: Element) => el.getBoundingClientRect().top + scrollY;
@@ -84,6 +146,9 @@ const move = (el: HTMLElement, pose: Pose, x: number, y: number) => {
   el.style.transform = `translate(-50%,-50%) translate3d(${x}px,${y}px,0) scale(${pose.scale}) rotateX(${pose.rx}deg) rotateY(${pose.ry}deg) rotateZ(${pose.rz}deg)`;
 };
 
+/** A scene after its title. */
+const body = ({ from, lead, length }: Scene) => ({ from: from + lead, length: length - lead });
+
 export interface Story {
   readonly changed: () => void;
 }
@@ -93,8 +158,10 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   const dot = one("#dot");
   const story = one(".story");
   const stage = one(".stage");
+  const row = one(".hero .row");
   const quiet = one(".quiet");
   const close = one(".close");
+  const ending = one(".pin", close);
   const logo = one(".close .logo");
   const said = one(".close .said");
   const map = layout();
@@ -125,16 +192,29 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   const day = startDay();
   const web = startWeb();
   const notes = startNotes();
+  const titles = (["notes", "web", "day"] as const).map((name) => ({
+    name,
+    pin: one(".pin", one(`.${name}`)),
+  }));
   const captions = [...stage.querySelectorAll<HTMLElement>(".caps li")];
   const rolls = [...quiet.querySelectorAll<HTMLElement>(".roll span")];
   const stays = one(".two", quiet);
 
   let width = 0;
+  /** The window's height with a phone's bars showing, and with them folded away: one stop of the page. */
   let height = 0;
+  let tall = 0;
   let paper = 0;
   /** The machines stack on a phone, so there they go by its height too. */
   let machine = 0;
-  let wide = WIDE.matches;
+  /** How much further down the pile starts than it would by itself. */
+  let lower = 0;
+  let kind: Kind = "wide";
+  let wide = true;
+  /** The middle and the width of the part of the window the scene is drawn in, and how far that is from the window's own. */
+  let [centre, page, aside] = [0, 0, 0];
+  /** How much lower the papers lie: in a book there are no words below them. */
+  let drop = 0;
   let path = tracks(wide);
   let stops: ReadonlyArray<Stop> = [];
   let eased = scrollY;
@@ -144,23 +224,83 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   const born = performance.now();
   const pointer = { x: 0, y: 0, on: 0, to: 0, tx: 0, ty: 0 };
 
-  const storyAt = () => ((eased - story.offsetTop) / (story.offsetHeight - height)) * END;
+  // --- The beats. Everything below still reads one long scroll, as if each scene were scrubbed by it.
+  const clocks: Record<Name, Clock> = {
+    story: new Clock(BEATS.story),
+    quiet: new Clock(BEATS.quiet),
+    notes: new Clock(BEATS.notes),
+    web: new Clock(BEATS.web),
+    day: new Clock(BEATS.day),
+    close: new Clock(BEATS.close),
+  };
+  const sections: Record<Name, HTMLElement> = {
+    story,
+    quiet,
+    notes: one(".notes"),
+    web: one(".web"),
+    day: one(".day"),
+    close,
+  };
+  let scenes: Record<Name, Scene>;
+  const lie = (name: Name): Scene => {
+    const el = sections[name];
+    const lead = "notes web day".includes(name) ? height * LEAD : 0;
+    return {
+      from: el.offsetTop,
+      hold: el.offsetHeight - tall,
+      length: height * SCREENS[name] + lead,
+      lead,
+    };
+  };
+  function lay() {
+    for (const stop of rests) stop.top = downPage(stop.el);
+    scenes = {
+      story: lie("story"),
+      quiet: lie("quiet"),
+      notes: lie("notes"),
+      web: lie("web"),
+      day: lie("day"),
+      close: lie("close"),
+    };
+  }
+  let down = true;
+  /** The beat the page is on or on its way to: a little scroll either way is enough to tell. */
+  const beatOf = ({ from }: Scene) => Math.floor((scrollY + tall * (down ? 0.92 : 0.08) - from) / tall);
+  const extra = (name: Name) => {
+    const { from, hold, length } = scenes[name];
+    return clocks[name].played * length - Math.min(hold, Math.max(0, eased - from));
+  };
+  /** The scroll position as one scene sees it. */
+  const seenBy = (name: Name) => eased + extra(name);
+  /** And as the dot does, past every scene. */
+  const along = () => NAMES.reduce((sum, name) => sum + extra(name), eased);
+  /** Where a place on the page comes in that. */
+  const spot = (y: number) =>
+    NAMES.reduce((sum, name) => {
+      const { from, hold, length } = scenes[name];
+      return from + hold < y ? sum + length - hold : sum;
+    }, y);
+  const storyAt = () => ((seenBy("story") - scenes.story.from) / scenes.story.length) * END;
 
   // --- The memory
   function discAt(at: number): Disc {
     const whole = {
-      x: width / 2,
-      y: height * (wide ? 0.475 : 0.43),
-      r: Math.min(height * 0.325, width * 0.42),
+      x: centre,
+      y: height * { wide: 0.475, stack: 0.43, book: 0.52 }[kind],
+      r: Math.min(height * 0.325, page * 0.42),
     };
-    const aside = wide
-      ? { x: width * 0.228, y: height * 0.52, r: Math.min(height * 0.35, width * 0.185) }
-      : { x: width / 2, y: height * 0.255, r: Math.min(width * 0.32, height * 0.155) };
-    const top = wide
-      ? { x: width / 2, y: height * 0.222, r: height * 0.105 }
-      : { x: width / 2, y: height * 0.165, r: height * 0.062 };
-    if (at < SPREAD[0]) return mixDisc(whole, aside, easeInOut(progress(at, 0.448, 0.488)));
-    return mixDisc(aside, top, easeInOut(progress(at, SPREAD[0], SPREAD[1])));
+    const beside = {
+      wide: { x: width * 0.228, y: height * 0.52, r: Math.min(height * 0.35, width * 0.185) },
+      stack: { x: centre, y: height * 0.255, r: Math.min(width * 0.32, height * 0.155) },
+      book: { x: centre, y: height * 0.325, r: Math.min(page * 0.4, height * 0.205) },
+    }[kind];
+    const top = {
+      wide: { x: centre, y: height * 0.222, r: height * 0.105 },
+      stack: { x: centre, y: height * 0.165, r: height * 0.062 },
+      book: { x: centre, y: height * 0.175, r: height * 0.066 },
+    }[kind];
+    if (at < SPREAD[0]) return mixDisc(whole, beside, easeInOut(progress(at, 0.448, 0.488)));
+    return mixDisc(beside, top, easeInOut(progress(at, SPREAD[0], SPREAD[1])));
   }
   const slotOf = (disc: Disc): Box =>
     round(disc.x + map.amber.x * disc.r, disc.y + map.amber.y * disc.r, map.pitch * 0.47 * disc.r);
@@ -177,8 +317,8 @@ export function startStory(still: boolean, onFrame: () => void): Story {
         const x = (((n % cols) + 0.5) / cols - 0.5) * w;
         const y = ((Math.floor(n / cols) + 0.5) / rows - 0.5) * h;
         return {
-          x: width / 2 + pose.x * paper + x * Math.cos(turn) - y * Math.sin(turn),
-          y: height * 0.44 + pose.y * paper + x * Math.sin(turn) + y * Math.cos(turn),
+          x: centre + pose.x * paper + x * Math.cos(turn) - y * Math.sin(turn),
+          y: height * 0.44 + drop + pose.y * paper + x * Math.sin(turn) + y * Math.cos(turn),
           r,
         };
       });
@@ -234,7 +374,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
             -(((Math.hypot(place.x - start.x, place.y - start.y) - progress(u, 0, 0.36) * 2.3) / 0.17) ** 2),
           ) * 0.36
         : 0;
-      const kept = progress(at, SAVE.home - 0.006, SAVE.home + 0.06);
+      const kept = progress(at, SAVE.home - 0.006, SAVE.home + 0.013);
       const saved =
         kept > 0 && kept < 1
           ? Math.exp(
@@ -263,8 +403,11 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   }
 
   // --- The papers
-  function pile(at: number, lift: number) {
+  function pile(at: number, lift: number, risen = 0) {
     const loose = 1 - progress(at, 0.08, FLAT);
+    // In a book the pile starts beside the headline: small enough to stay on its own page, and facing the reader more.
+    const book = kind === "book";
+    const [grow, spread, lean] = book ? [lerp(0.66, 1, risen), 0.012, lerp(0.2, 1, risen)] : [1, 0.05, 1];
     for (const [k, { name, el, cols, rows }] of papers.entries()) {
       const q = apart(k, at);
       const pose = poseAt(path[name], at, easeInOut);
@@ -274,9 +417,9 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       const deep = (k + 1) * 0.0075 * loose;
       move(
         el,
-        pose,
-        pose.x * paper + pointer.tx * width * deep,
-        pose.y * paper + lift * (1 + (5 - k) * 0.05) + pointer.ty * height * deep,
+        book ? { ...pose, scale: pose.scale * grow, rx: pose.rx * lean } : pose,
+        aside + pose.x * paper * grow + pointer.tx * width * deep,
+        drop + pose.y * paper * grow + lift * (1 + (5 - k) * spread) + pointer.ty * height * deep,
       );
       el.style.clipPath = "";
       el.classList.toggle("bare", q > 0);
@@ -322,8 +465,12 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       const small = map.pitch * 0.345 * disc.r * 2 * 1.12;
       const [w, h] = [el.offsetWidth, el.offsetHeight];
       const side = Math.min(w, h);
-      const size = ask.scale * (wide ? 1 : 0.6);
-      const goal = wide ? { x: width * 0.432, y: height * 0.52 } : { x: width * 0.5, y: height * 0.485 };
+      const whole = ask.scale * { wide: 1, stack: 0.6, book: 0.78 }[kind];
+      const goal = {
+        wide: { x: width * 0.432, y: height * 0.52 },
+        stack: { x: centre, y: height * 0.485 },
+        book: { x: centre, y: height * 0.67 },
+      }[kind];
       const x = lerp(disc.x + from.x * disc.r, goal.x, e) - width / 2;
       const y =
         lerp(disc.y + from.y * disc.r, goal.y, e) - Math.sin(e * Math.PI) * height * 0.05 - height * 0.44;
@@ -332,7 +479,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
         {
           x: 0,
           y: 0,
-          scale: lerp(small / side, size, e),
+          scale: lerp(small / side, whole, e),
           rx: Math.sin(e * Math.PI) * 18,
           ry: Math.sin(e * Math.PI) * -26,
           rz: (1 - e) * -14,
@@ -361,7 +508,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     for (const [i, { name, el, slot: gap, fly }] of outs.entries()) {
       const pose = poseAt(path[name], at, easeOut);
       el.style.visibility = pose ? "" : "hidden";
-      if (pose) move(el, pose, pose.x * machine, pose.y * machine);
+      if (pose) move(el, pose, aside + pose.x * machine, pose.y * machine);
       if (name === "laptop") {
         el.style.setProperty("--lid", `${(1 - easeInOut(progress(at, 0.85, 0.925))) * -84}deg`);
         const wrote = easeInOut(progress(at, SAVE.write, SAVE.wrote));
@@ -389,7 +536,12 @@ export function startStory(still: boolean, onFrame: () => void): Story {
 
   function scene(at: number, risen: number) {
     const intro = still ? 1 : easeOut(progress(performance.now() - born, 150, 1300));
-    if (at < ASK_FROM) pile(at, lerp(-height * 0.51, 0, risen) + (1 - intro) * height * 0.45);
+    if (at < ASK_FROM)
+      pile(
+        at,
+        lerp(lower - height * (kind === "book" ? 0.93 : 0.51), 0, risen) + (1 - intro) * height * 0.45,
+        risen,
+      );
     if (at >= ASK_FROM) for (const { el } of papers) el.style.visibility = "hidden";
     for (const el of extras) el.style.visibility = "hidden";
     question(at);
@@ -404,21 +556,18 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   }
 
   // --- The end: each part of the memory draws together into its own hole in the logo.
-  const merged = () =>
-    still
-      ? 1
-      : progress(eased, close.offsetTop - height * 0.1, close.offsetTop + close.offsetHeight - height * 1.12);
+  const merged = () => (still ? 1 : clocks.close.played);
   function finale() {
     const c = merged();
     if (!still && eased < close.offsetTop - height * 1.05) return;
-    const view = close.firstElementChild?.getBoundingClientRect() ?? close.getBoundingClientRect();
+    const view = ending.getBoundingClientRect();
     const box = logo.getBoundingClientRect();
     const r = box.width / 2;
     const shrink = easeInOut(progress(c, 0.1, 0.8));
     const disc = {
       x: box.left - view.left + r,
       y: lerp(height * 0.53, box.top - view.top + r, shrink),
-      r: lerp(Math.min(height * 0.4, width * 0.44), r, shrink),
+      r: lerp(Math.min(height * 0.4, page * 0.44), r, shrink),
     };
     const dots = map.at.map((place) => {
       const hole = PAPERS[place.group]?.hole ?? [0, 0];
@@ -440,9 +589,9 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       );
     });
     end.draw(disc, dots);
-    const told = easeOut(progress(c, 0.74, 0.94));
-    said.style.opacity = String(told);
-    said.style.transform = `translateY(${(1 - told) * 34}px)`;
+    const spoken = easeOut(progress(c, 0.74, 0.94));
+    said.style.opacity = String(spoken);
+    said.style.transform = `translateY(${(1 - spoken) * 34}px)`;
     const m = easeInOut(progress(c, 0.3, 0.8));
     const home = MARK.at / MARK.disc;
     last = round(
@@ -454,7 +603,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   let last: Box = round(0, 0, 0);
 
   function calm() {
-    const c = progress(eased, quiet.offsetTop - height * 0.1, quiet.offsetTop + quiet.offsetHeight - height);
+    const c = clocks.quiet.played;
     const turn = [0.14, 0.32, 0.5].reduce((n, from) => n + easeInOut(progress(c, from, from + 0.13)), 0);
     for (const [i, line] of rolls.entries()) {
       const off = i - turn;
@@ -473,17 +622,39 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     const box = slotOf(discAt(storyAt()));
     return { ...box, top: box.top + stage.getBoundingClientRect().top };
   };
+  /** On a phone the pile starts right below the headline's button, wherever that is. */
+  function settle() {
+    lower = 0;
+    if (kind !== "stack") return;
+    pile(0, -height * 0.51);
+    const top =
+      Math.min(...papers.map(({ el }) => el.getBoundingClientRect().top)) - stage.getBoundingClientRect().top;
+    lower = Math.max(0, row.offsetTop + row.offsetHeight + 14 - story.offsetTop - top);
+  }
   function measure() {
-    const top = story.offsetTop;
-    const length = story.offsetHeight - height;
+    lay();
+    settle();
+    const { from: top, length } = scenes.story;
     const at = (p: number) => top + (p / END) * length;
-    const quietLength = quiet.offsetHeight - height;
-    const sky = day.span();
-    const net = web.span();
-    const page = notes.span();
+    const quietLength = scenes.quiet.length;
+    const quietTop = spot(scenes.quiet.from);
+    const after = (name: Name) => {
+      const { from, length: whole } = body(scenes[name]);
+      return { from: spot(scenes[name].from) + from - scenes[name].from, length: whole };
+    };
+    /** While its own part of the page is at rest. */
+    const during = (el: HTMLElement) => {
+      const part = el.closest("section") ?? el;
+      const at0 = spot(downPage(part));
+      return { from: at0 - height * 0.2, to: at0 + Math.max(0, part.offsetHeight - height) + height * 0.12 };
+    };
+    const sky = after("day");
+    const net = after("web");
+    const sheet = after("notes");
     const [caret, lens, cost] = [stopAt("caret"), stopAt("lens"), stopAt("cost")];
     stops = [
       { box: boxOf(stopAt("hero")), from: -Infinity, to: height * 0.1 },
+      { box: boxOf(stopAt("place")), from: at(0.125), to: at(0.19) },
       { box: inMemory, from: at(0.34), to: at(asked(0, 0.2)) },
       ...asks.flatMap(({ ink }, i): ReadonlyArray<Stop> => [
         { box: inkEnd(ink, false), from: at(asked(i, 0.425)), to: at(asked(i, 0.435)), gone: true },
@@ -499,19 +670,18 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       { box: inMemory, from: at(SAVE.home), to: at(SEND.from) },
       {
         box: boxOf(stopAt("quiet")),
-        from: quiet.offsetTop + quietLength * 0.76,
-        to: quiet.offsetTop + quietLength * 1.04,
+        from: quietTop + quietLength * 0.76,
+        to: quietTop + quietLength * 1.04,
         pop: true,
       },
       {
         box: notes.pen,
-        from: page.from - height * 0.42,
-        to: page.from + page.length + height * 0.04,
+        from: sheet.from - height * 0.42,
+        to: sheet.from + sheet.length + height * 0.04,
       },
       {
         box: boxOf(caret),
-        from: downPage(caret) - height * 0.62,
-        to: downPage(caret) - height * 0.3,
+        ...during(caret),
         hidden: () => document.activeElement?.id === "find",
       },
       {
@@ -524,9 +694,9 @@ export function startStory(still: boolean, onFrame: () => void): Story {
         from: sky.from - height * 0.12,
         to: sky.from + sky.length + height * 0.04,
       },
-      { box: boxOf(lens), from: downPage(lens) - height * 0.98, to: downPage(lens) - height * 0.36 },
-      { box: boxOf(cost), from: downPage(cost) - height * 0.74, to: downPage(cost) - height * 0.34 },
-      { box: () => last, from: close.offsetTop - height * 0.02, to: Infinity },
+      { box: boxOf(lens), ...during(lens) },
+      { box: boxOf(cost), ...during(cost) },
+      { box: () => last, from: spot(scenes.close.from) - height * 0.02, to: Infinity },
     ];
   }
   function put({ left, top, width: w, height: h }: Box, shown: boolean) {
@@ -585,18 +755,29 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     ];
     pointer.tx = lerp(pointer.tx, gx, step * 0.5);
     pointer.ty = lerp(pointer.ty, gy, step * 0.5);
+    let playing = false;
+    for (const name of NAMES) {
+      const { from, hold } = scenes[name];
+      const seen = scrollY > from - height * 1.05 && scrollY < from + hold + height * 1.05;
+      playing = clocks[name].tick(spent, beatOf(scenes[name]), seen) || playing;
+    }
     const at = storyAt();
     if (at < END + 0.25) scene(Math.min(END, Math.max(0, at)), progress(eased, 0, story.offsetTop));
     calm();
-    web.draw(eased);
-    notes.draw(eased);
-    day.draw(eased);
+    web.draw(seenBy("web"), body(scenes.web));
+    notes.draw(seenBy("notes"), body(scenes.notes));
+    day.draw(seenBy("day"), body(scenes.day));
     finale();
     onFrame();
-    follow(eased);
+    follow(along());
+    for (const { name, pin } of titles) {
+      const gone = (clocks[name].played * scenes[name].length) / height;
+      pin.style.setProperty("--title", String(1 - progress(gone, 0.12, 0.3)));
+      pin.style.setProperty("--rest", String(progress(gone, 0.24, 0.42)));
+    }
     const settling =
       pointer.on !== pointer.to || Math.abs(pointer.tx - gx) + Math.abs(pointer.ty - gy) > 0.004;
-    if (eased !== scrollY || settling || time - born < 1500) ask();
+    if (playing || eased !== scrollY || settling || time - born < 1500) ask();
   }
   function ask() {
     if (raf === 0) raf = requestAnimationFrame(frame);
@@ -605,48 +786,89 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   function colour() {
     cloud.ink = end.ink = getComputedStyle(root).getPropertyValue("--ink").trim();
   }
+  /** All of it at once, for a page that stays still. */
+  function finish() {
+    scene(END, 1);
+    finale();
+  }
+  const ruler = document.createElement("i");
+  ruler.style.cssText = "position:fixed;top:0;visibility:hidden;pointer-events:none";
+  document.body.append(ruler);
+  const screenOf = (unit: "svh" | "lvh") => {
+    ruler.style.height = `100${unit}`;
+    return ruler.offsetHeight || innerHeight;
+  };
   function size() {
-    // A phone hides its address bar as you scroll. That alone never moves the page under the reader.
-    const barOnly = innerWidth === width && Math.abs(innerHeight - height) < 160;
-    if (barOnly && height > 0) return;
-    width = innerWidth;
-    height = innerHeight;
-    wide = WIDE.matches;
+    // A phone's bars fold away as you scroll, and its keyboard opens. Neither moves the page under the reader.
+    const [small, large] = [screenOf("svh"), screenOf("lvh")];
+    if (root.clientWidth === width && small === height && large === tall) return;
+    width = root.clientWidth;
+    height = small;
+    tall = large;
+    const shape = layoutOf(width, height);
+    const turned = kind !== shape.kind;
+    kind = shape.kind;
+    wide = kind === "wide";
+    page = shape.page.width;
+    centre = shape.page.left + page / 2;
+    aside = centre - width / 2;
+    drop = kind === "book" ? height * 0.07 : 0;
     path = tracks(wide);
-    paper = Math.min(height * 0.4, width * (wide ? 0.25 : 0.74));
-    root.style.setProperty("--vh", `${height}px`);
+    paper = Math.min(height * 0.4, page * (wide ? 0.25 : 0.74));
     root.style.setProperty("--pw", `${paper}px`);
     machine = wide ? paper : Math.min(paper, height * 0.342);
     for (const el of [...papers.map(({ el }) => el), ...extras]) el.style.fontSize = `${paper / 42}px`;
     for (const { el } of outs) el.style.fontSize = `${machine / 42}px`;
-    const across = root.clientWidth;
-    width = across;
-    cloud.size(across, height);
-    end.size(across, height);
-    web.size(across, height, wide);
-    notes.size(across, height, wide);
-    day.size(across, height, wide);
+    cloud.size(width, height);
+    end.size(width, height);
+    web.size(shape);
+    notes.size(shape);
+    day.size(shape);
     colour();
     sources = print();
-    if (still) {
-      scene(END, 1);
-      finale();
-      return;
-    }
+    lay();
+    if (still) return finish();
     measure();
+    if (resting) back(resting, turned);
     ask();
-    width = across;
+  }
+
+  /** Where the page last came to rest. Folding or opening a phone moves everything, and the reader stays where they were. */
+  const rests = [...document.querySelectorAll<HTMLElement>(".hero, .beat, main > .sec, .lfoot")].map(
+    (el) => ({
+      el,
+      top: 0,
+    }),
+  );
+  type Rest = (typeof rests)[number];
+  let resting: Rest | undefined;
+  const nearest = () => rests.findLast(({ top }) => top < scrollY + tall * 0.3);
+  function back(to: Rest, turned: boolean) {
+    if (to !== nearest() || !to.el.matches(".sec")) scrollTo({ top: to.top, behavior: "instant" });
+    eased = scrollY;
+    if (turned) one("main").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-out" });
   }
 
   size();
   addEventListener("resize", size);
   new MutationObserver(() => {
     colour();
-    if (still) size();
+    if (still) finish();
     else ask();
   }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
   if (!still) {
-    addEventListener("scroll", ask, { passive: true });
+    let was = scrollY;
+    addEventListener(
+      "scroll",
+      () => {
+        if (scrollY !== was) down = scrollY > was;
+        was = scrollY;
+        // Folding a phone scrolls the page by itself, which isn't the reader going anywhere.
+        if (root.clientWidth === width) resting = nearest();
+        ask();
+      },
+      { passive: true },
+    );
     addEventListener(
       "pointermove",
       (event) => {

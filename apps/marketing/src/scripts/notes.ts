@@ -1,5 +1,6 @@
 // A note typed by scrolling, with the amber dot as its cursor. A file lands beside it, a line goes
 // in the diary, then the dot marks what the AI took from each.
+import type { Layout } from "./layout.ts";
 import { easeInOut, easeOut, lerp, one, progress } from "./math.ts";
 
 interface Box {
@@ -9,21 +10,19 @@ interface Box {
   readonly height: number;
 }
 export interface Notes {
-  readonly size: (width: number, height: number, wide: boolean) => void;
-  readonly draw: (scrolled: number) => void;
+  readonly size: (layout: Layout) => void;
+  readonly draw: (scrolled: number, pinned: { readonly from: number; readonly length: number }) => void;
   /** Where the amber dot is: the cursor, then the highlighter's tip, then the mark beside the sources. */
   readonly pen: () => Box;
-  /** Where the pinned part starts and how far it scrolls. */
-  readonly span: () => { readonly from: number; readonly length: number };
 }
 
 /** The scene's own clock. */
 const TYPED = [0.05, 1.35] as const;
-const DROP = [1.5, 2] as const;
-const DIARY = [2.15, 2.45] as const;
-const CONFIDED = [2.4, 3.05] as const;
-const ASIDE = [3.25, 3.65] as const;
-const ASKED = 3.55;
+const DROP = [1.75, 2.2] as const;
+const DIARY = [2.55, 2.8] as const;
+const CONFIDED = [2.7, 3.2] as const;
+const ASIDE = [3.4, 3.8] as const;
+const ASKED = 3.6;
 const MARKS = [
   [3.9, 4.1],
   [4.32, 4.52],
@@ -61,7 +60,6 @@ const between = (a: Box, b: Box, t: number): Box => ({
 });
 export function startNotes(): Notes {
   const section = one(".notes");
-  const heading = one("h2", section);
   const map = one(".map", section);
   const desk = one(".desk2", map);
   const [note, file, diary] = [one(".note", map), one(".file", map), one(".diary", map)];
@@ -78,19 +76,13 @@ export function startNotes(): Notes {
   let ends: ReadonlyArray<ReadonlyArray<number>> = [];
   /** From where the desk rests beside the answer to the middle, where it is until there is one. */
   let middle = { x: 0, y: 0 };
-
-  const span = () => ({
-    from: section.offsetTop + heading.offsetHeight,
-    length: section.offsetHeight - heading.offsetHeight - height,
-  });
   /** How many letters of a line are there. */
   const count = (i: number) => {
     const { line, starts, stops } = lines[i] ?? { line: note, starts: 0, stops: 1 };
     return Math.round(progress(at, starts, stops) * line.textContent.length);
   };
 
-  function draw(scrolled: number) {
-    const { from, length } = span();
+  function draw(scrolled: number, { from, length }: { readonly from: number; readonly length: number }) {
     if (scrolled < from - height || scrolled > from + length + height) return;
     at = progress(scrolled, from, from + length) * END;
     const coming = easeOut(progress(scrolled, from - height * 0.6, from - height * 0.05));
@@ -177,9 +169,9 @@ export function startNotes(): Notes {
     return between(before(), end.getBoundingClientRect(), easeInOut(progress(at, left + 0.12, left + 0.45)));
   }
 
-  function size(w: number, h: number, isWide: boolean) {
-    [height, wide] = [h, isWide];
-    map.style.fontSize = `${wide ? Math.min(h / 62, w / 100) : Math.min(map.clientHeight / 62, w / 39)}px`;
+  function size({ kind, width: w, height: h, page }: Layout) {
+    [height, wide] = [h, kind === "wide"];
+    map.style.fontSize = `${wide ? Math.min(h / 62, w / 100) : Math.min(map.clientHeight / 62, page.width / 39)}px`;
     middle = wide
       ? { x: (map.clientWidth - desk.offsetWidth) / 2 - desk.offsetLeft, y: 0 }
       : { x: 0, y: (map.clientHeight - desk.offsetHeight) / 2 - desk.offsetTop };
@@ -194,5 +186,5 @@ export function startNotes(): Notes {
       });
     });
   }
-  return { size, draw, pen, span };
+  return { size, draw, pen };
 }

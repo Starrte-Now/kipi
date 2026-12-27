@@ -1,4 +1,5 @@
 ---
+import Beats from "./Beats.astro";
 // Kipi as a notes app: a note typed by hand, a file dropped beside it, a line in the diary, and an AI that uses all three.
 // The diary does what the app's does: you write, your AI takes what matters, and a tick says where your words went. The people are made up.
 import claude from "../icons/claude.svg?url";
@@ -8,8 +9,9 @@ const SAYS = ["Write it down, like any note.", "Drop in the file that goes with 
 const WRITTEN = ["She liked the Swahili paper.", "Wants two pages, not ten.", "No jargon. She said it twice."];
 ---
 <section class="notes" aria-label="Notes and files">
-  <h2 class="disp">It's your notes app, too.</h2>
+  <Beats n={4} />
   <div class="pin">
+    <h2 class="disp">It's your notes app, too.</h2>
     <div class="says">{SAYS.map((line) => <p class="disp">{line}</p>)}</div>
     <div class="map">
       <div class="desk2">

@@ -1695,20 +1695,31 @@ export class Base extends DurableObject<Env> {
   ): Promise<{ readonly noteId: string } | { readonly error: string } | Forbidden> {
     const refused = this.#lockRefused(caller);
     if (refused) return refused;
-    const bytes = scan?.byteLength ?? 0;
+    if (!scan) return this.#keepLocked({ ...item, scan: null }, caller);
+    const bytes = scan.byteLength;
     const full = overLimit(this.sql, Date.now(), { notes: 1, bytes });
     if (full !== undefined) return { error: full };
-    const name = scan && scanName(digestOf(scan));
-    const key = name && this.#blobKey(name);
-    if (scan && key) await this.env.BLOBS.put(key, scan);
+    const name = scanName(digestOf(scan));
+    const key = this.#blobKey(name);
+    return this.#onBlob(key, async () => {
+      try {
+        await this.env.BLOBS.put(key, scan);
+        return this.#keepLocked({ ...item, scan: { name, key, bytes } }, caller);
+      } finally {
+        if (!isLockedScan(this.sql, name)) await this.env.BLOBS.delete(key);
+      }
+    });
+  }
+
+  /** Asks again what may have changed while a scan was on its way to storage: who this is, and how much room is left. */
+  #keepLocked(item: NewLocked, caller: Caller): ReturnType<typeof keepLocked> {
     const ctx = this.context(caller);
+    if ("status" in ctx) return ctx;
+    const full = overLimit(this.sql, ctx.now, { notes: 1, bytes: item.scan?.bytes ?? 0 });
+    if (full !== undefined) return { error: full };
     const before = currentSeq(this.sql);
-    const kept =
-      "status" in ctx
-        ? ctx
-        : keepLocked(this.sql, { ...item, scan: name && key ? { name, key, bytes } : null }, ctx);
+    const kept = keepLocked(this.sql, item, ctx);
     this.changed(before);
-    if (name && key && !isLockedScan(this.sql, name)) await this.env.BLOBS.delete(key);
     return kept;
   }
 

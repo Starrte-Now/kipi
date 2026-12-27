@@ -219,13 +219,28 @@ describe("a Kipi passkey", () => {
 
     it("has its copy dropped by a second try when the first was cut short", async () => {
       const phone = await maturePhone();
-      const lock = holding(phone.id, "another");
+      const { device: laptop } = await add({ ...NADIA, sessionId: "sess_laptop" });
+      const lock = holding(phone.id, laptop.id);
       expect(await sign(NADIA, phone)).toEqual({ checked: true });
       expect(await removePasskey(db, NADIA, phone.id, NOW)).toBe("removed");
-      expect(await removeWithLock(db, lock, NADIA, { credentialId: phone.id, warned: false }, NOW)).toBe(
-        "missing",
-      );
-      expect([...lock.wraps]).toEqual(["another"]);
+      const again = () => removeWithLock(db, lock, NADIA, { credentialId: phone.id, warned: false }, NOW);
+      expect(await again(), "the removed one's own check no longer counts").toBe("needsPasskey");
+      expect(await sign(NADIA, laptop)).toEqual({ checked: true });
+      expect(await again()).toBe("missing");
+      expect([...lock.wraps]).toEqual([laptop.id]);
+    });
+
+    it("keeps its copy when the passkey isn't listed and nobody checked one just now", async () => {
+      const phone = await maturePhone();
+      const lock = holding("restored");
+      const remove = (now = NOW) =>
+        removeWithLock(db, lock, NADIA, { credentialId: "restored", warned: true }, now);
+      expect(await remove()).toBe("needsPasskey");
+      expect([...lock.wraps]).toEqual(["restored"]);
+      expect(await sign(NADIA, phone)).toEqual({ checked: true });
+      expect(await remove(NOW + HOUR)).toBe("needsPasskey");
+      expect(await remove()).toBe("missing");
+      expect([...lock.wraps]).toEqual([]);
     });
   });
 

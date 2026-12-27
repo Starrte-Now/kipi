@@ -82,6 +82,7 @@ export function keepLocked(
   const { noteId, kind, expires, scan, wrap } = item;
   return sql.transaction(() => {
     if (lockedItem(sql, noteId)) return { noteId };
+    if (getNote(sql, noteId)) return { error: "Reload Kipi, then add this again." };
     if (expires !== null && !(expires.length === 10 && isDay(expires)))
       return { error: "Give the day it expires." };
     const current = lockId(sql);

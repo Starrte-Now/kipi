@@ -180,6 +180,21 @@ it("gives nothing of a lock to an agent, a laptop, another person or another sit
   expect(elsewhere.status).toBe(403);
 });
 
+it("a passport that can't be kept leaves no scan behind, and takes no other note's place", async () => {
+  const { noteId, lock } = await lockIt("tidy");
+  const base = await record("tidy");
+  await base.mutate({ op: "delete", noteId, baseRev: 1 }, { actor: "human" });
+  const before = await stored();
+  const again = await lockIt("tidy-other", noteId);
+  expect(again.res.status, "another record may use the same id").toBe(200);
+  const kept = await stored();
+  const same = await lockIt("tidy", noteId, { lockId: lock.id, wrap: null });
+  expect(same.res.status).toBeGreaterThanOrEqual(400);
+  expect(same.res.status).toBeLessThan(500);
+  expect(await stored()).toEqual(kept);
+  expect(kept).toHaveLength(before.length + 1);
+});
+
 it("a purged note's scan leaves storage, and deleting the account leaves no box anywhere", async () => {
   const before = await stored();
   const { noteId } = await lockIt("leaving");

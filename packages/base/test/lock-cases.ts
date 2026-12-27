@@ -69,6 +69,12 @@ const remove = (sql: Sql, noteId: string, now = T0) => {
 };
 
 export const lockCases: Record<string, Case> = {
+  "a locked passport's note is private in a record that hasn't learned the type": (sql) => {
+    migrate(sql);
+    locked(sql);
+    const note = getNote(sql, ID);
+    same([note?.path, note?.class], ["identity/passport.md", "sensitive"]);
+  },
   "in the clear a locked passport has its kind and expiry, and nothing else": (sql, fixtures) => {
     record(sql, fixtures);
     locked(sql);

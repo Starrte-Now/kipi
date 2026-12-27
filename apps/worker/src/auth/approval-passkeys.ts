@@ -523,6 +523,7 @@ interface LockHolder {
 /**
  * Removes a passkey and its copy of the lock's key. When nothing else opens the lock, the person is told that first.
  * The copy goes even when the passkey was gone already, so a removal cut short between the two is finished by the next.
+ * That takes a check just now too, as removing one does: without its copy, what is locked may never open again.
  */
 export async function removeWithLock(
   db: Db,
@@ -532,8 +533,11 @@ export async function removeWithLock(
   now: number,
 ): Promise<"removed" | "needsPasskey" | "missing" | "losesLock"> {
   if (!warned && (await record.opensLockAlone(credentialId))) return "losesLock";
+  const at = await checkedAt(db, asker);
   const removed = await removePasskey(db, asker, credentialId, now);
-  if (removed !== "needsPasskey") await record.dropLockWrap(credentialId);
+  if (removed === "needsPasskey") return removed;
+  if (removed === "missing" && (at === undefined || at <= now - APPROVE_MS)) return "needsPasskey";
+  await record.dropLockWrap(credentialId);
   return removed;
 }
 

@@ -3934,11 +3934,11 @@ const photos = tool(
       return args.id === undefined ? ok({ photos: [], message }) : fail(message);
     }
     if (args.id === undefined) {
-      const list = unorganizedPhotos(sql, connection);
+      const list = unorganizedPhotos(sql, connection, ctx.now);
       for (const photo of list) ctx.shown.add(photo.id);
       return ok({ photos: list });
     }
-    const found = photoFor(sql, connection, args.id);
+    const found = photoFor(sql, connection, args.id, ctx.now);
     if ("error" in found) return fail(found.error);
     ctx.shown.add(found.view.id);
     const attach = { noteId: found.view.id, sha256: found.file.sha256 };

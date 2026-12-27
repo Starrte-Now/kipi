@@ -12,6 +12,7 @@ import {
   connect,
   dataKey,
   decide,
+  endLook,
   enqueue,
   fileOwner,
   getFile,
@@ -20,6 +21,7 @@ import {
   listDeleted,
   listFiles,
   kindHash,
+  LOOK_MS,
   migrate,
   mintFileToken,
   mutate,
@@ -1428,11 +1430,54 @@ export const vaultCases: Record<string, Case> = {
       human,
     );
     equal(stand.status, "applied");
-    ok("error" in photoFor(sql, floorConnection, "01JD7QA1ZK8M3V5X6Y7Z8A9NRM"));
-    ok("view" in photoFor(sql, agent, "01JD7QA1ZK8M3V5X6Y7Z8A9NRM"));
+    ok("error" in photoFor(sql, floorConnection, "01JD7QA1ZK8M3V5X6Y7Z8A9NRM", T0));
+    ok("view" in photoFor(sql, agent, "01JD7QA1ZK8M3V5X6Y7Z8A9NRM", T0));
     const transcript = upload(sql, key, TRANSCRIPT, human);
     ok("error" in shareFile(sql, transcript.sha256, true, human, { challenge: "x", signature: signed() }));
   },
+
+  "a vaulted passport the person lets an agent see closes after one look, or 15 minutes, and a certificate stays open":
+    (sql, fixtures) => {
+      const key = record(sql, fixtures);
+      const passport = uploadPhoto(sql, key, "passport photo", PASSPORT, human);
+      const certificate = uploadPhoto(sql, key, "a certificate", "Certificate of merit\n", human);
+      equal(classOf(sql, passport.sha256), "vault");
+      const agent = connectionFor(sql, { sensitive: true });
+      const share = (sha256: string) => {
+        const file = getFile(sql, sha256);
+        ok(file);
+        const signature = { challenge: shareHash(file), signature: signed() };
+        ok("file" in shareFile(sql, sha256, true, human, signature));
+        return signature;
+      };
+      const look = (sidecar: string, now = T0) => photoFor(sql, agent, sidecar, now);
+
+      const first = share(passport.sha256);
+      share(certificate.sha256);
+      const seen = look(passport.sidecar);
+      ok("file" in seen, JSON.stringify(seen));
+      endLook(sql, seen.file);
+      ok("error" in look(passport.sidecar), "the same passport can't be looked at twice");
+      ok(
+        "error" in shareFile(sql, passport.sha256, true, human, first),
+        "nor opened again with the old signature",
+      );
+      const other = connectionFor(sql, { sensitive: true });
+      ok("error" in photoFor(sql, other, passport.sidecar, T0), "nor by another agent");
+
+      const open = look(certificate.sidecar);
+      ok("file" in open);
+      endLook(sql, open.file);
+      ok(
+        "file" in look(certificate.sidecar, T0 + 60 * 60_000),
+        "what isn't an ID stays open until they close it",
+      );
+
+      share(passport.sha256);
+      ok("file" in look(passport.sidecar, T0 + LOOK_MS - 1));
+      ok("error" in look(passport.sidecar, T0 + LOOK_MS), "a look nobody took runs out");
+      equal(getFile(sql, passport.sha256)?.sharedAt, null);
+    },
 
   "a scanned transcript reaches an agent with the sensitive scope only once shared, and a cleared PDF never this way":
     (sql, fixtures) => {

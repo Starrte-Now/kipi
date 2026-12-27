@@ -20,6 +20,7 @@ import {
   unused,
 } from "../src/index.ts";
 import type { Connection, Context, Level, Released, Signature, ToolContext, Sql } from "../src/index.ts";
+import { readSecrets, requestFill } from "../src/secrets.ts";
 import type { Case } from "./cases.ts";
 
 const T0 = Date.UTC(2026, 10, 15);
@@ -525,6 +526,31 @@ export const fillCases: Record<string, Case> = {
       const loosened = saveSecret(sql, key, { name: "passport.uto", policy: "allow" }, human);
       ok("error" in loosened, "it can never fill without asking while it has no site");
     },
+
+  "a passport number always asks for the passkey, even on its saved site, whatever it was named": (sql) => {
+    const { key, agent } = setUp(sql);
+    for (const name of ["passport.bgd", "my-passport", "passport-number"]) {
+      const saved = { name, value: "A1234567", domain: "kth.se" };
+      ok("secret" in saveSecret(sql, key, saved, human), name);
+      const loosened = saveSecret(sql, key, { name, policy: "allow" }, human);
+      ok("error" in loosened && /passkey/.test(loosened.error), JSON.stringify(loosened));
+      // One set to fill without asking before this rule still asks.
+      sql.all("UPDATE secrets SET policy = 'allow' WHERE name = ?", name);
+      const listed = listSecrets(sql, human);
+      ok(Array.isArray(listed) && listed.find((secret) => secret.name === name)?.policy === "ask", name);
+      const url = "https://kth.se/apply";
+      const asked = requestFill(sql, { url, fields: [{ field: "Passport", secret: name }] }, via(agent));
+      ok("fill" in asked, JSON.stringify(asked));
+      const released = releaseFill(sql, key, asked.fill, url, human);
+      ok("status" in released && released.status === "needsApproval", JSON.stringify(released));
+      const { secrets } = readSecrets(sql, key, [name], new Set());
+      ok(!JSON.stringify(secrets).includes("A1234567"), `${name} reads masked`);
+    }
+    const login = { name: "passport-office", value: PASSWORD, domain: "epassport.gov.bd" };
+    ok("secret" in saveSecret(sql, key, login, human));
+    const read = readSecrets(sql, key, ["passport-office"], new Set());
+    ok(JSON.stringify(read.secrets).includes(PASSWORD), "a login to a passport site is a login");
+  },
 
   "a secret with no saved domain fills nowhere, and a new secret needs its value": (sql) => {
     const { key, agent } = setUp(sql);

@@ -67,6 +67,8 @@ import {
   manifestOf,
   mintFileToken,
   mayClear,
+  closeLooks,
+  endLook,
   photoFor,
   photoImages,
   readText,
@@ -355,6 +357,9 @@ const REMEMBERED_CALLS = 100;
 const REMEMBERED_CHARS = 2_000;
 const REPEAT_MS = 10 * 60_000;
 
+const ONE_LOOK =
+  "This is an ID or a bank document, so it closed after this look. Seeing it again takes the person's passkey again. Never repeat a number from it.";
+
 export class Base extends DurableObject<Env> {
   protected readonly sql: Sql;
   readonly #indexWaiters = new Set<() => void>();
@@ -393,6 +398,7 @@ export class Base extends DurableObject<Env> {
   private context(caller: Caller): Context | Forbidden {
     const { connectionId, inFolder, member, ...rest } = caller;
     const now = Date.now();
+    closeLooks(this.sql, now);
     if (member) {
       const seat = takeSeat(this.sql, member, now);
       if (!seat) return { status: "forbidden", reason: ROLE_CHANGED };
@@ -778,15 +784,18 @@ export class Base extends DurableObject<Env> {
     const bytes = unseal(key, new Uint8Array(await object.arrayBuffer()), `file:${file.sha256}`);
     const connection = this.#still(via);
     const still =
-      connection && photoFor(this.sql, via.background ? inBackground(connection) : connection, attach.noteId);
+      connection &&
+      photoFor(this.sql, via.background ? inBackground(connection) : connection, attach.noteId, Date.now());
     if (!still || "error" in still || still.file.sha256 !== file.sha256)
       return { ok: false, error: still && "error" in still ? still.error : "That photo is gone." };
     const shown = photoImages(still.view.mime, bytes);
     if ("error" in shown) return { ok: false, error: shown.error };
+    endLook(this.sql, file);
     const value = {
       photo: still.view,
       untrusted: true,
       ...(shown.left !== undefined && { left: shown.left }),
+      ...(file.class === "vault" && { message: ONE_LOOK }),
     };
     return { ...rest, value, images: shown.images };
   }

@@ -1,4 +1,4 @@
-import { ulid } from "@kipi/core";
+import { namesIdNumber, ulid } from "@kipi/core";
 import { useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useState } from "react";
 import type { InputHTMLAttributes } from "react";
@@ -84,9 +84,6 @@ function Asked({
   );
 }
 
-/** Every form asks for these, so they are for no one site (`fillsAnywhere`, packages/base/src/secrets.ts). */
-const IDS = /^(?:passport|national-id|nid|id|visa|license)\./;
-
 function SecretRow({ secret, onChange }: { readonly secret: Secret; readonly onChange: () => void }) {
   const id = useId();
   const [domain, setDomain] = useState(secret.domain ?? "");
@@ -107,7 +104,7 @@ function SecretRow({ secret, onChange }: { readonly secret: Secret; readonly onC
         <div>
           <strong className="name">{secret.name}</strong>
           <p>
-            {secret.policy !== "never" && secret.domain === null && IDS.test(secret.name) ? (
+            {secret.policy !== "never" && secret.domain === null && namesIdNumber(secret.name) ? (
               "Fills on any site, once your passkey says so."
             ) : secret.policy === "never" || secret.domain === null ? (
               "Fills nowhere."

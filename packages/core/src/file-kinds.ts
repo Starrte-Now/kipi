@@ -56,3 +56,10 @@ export const namesPrivate = (name: string): boolean =>
       .toLowerCase()
       .replaceAll(/[^\p{L}\p{N}]+/gu, "-"),
   );
+
+/**
+ * Whether a saved value's own name says it's an ID number: the passport reader gives `passport.`, and the person gives
+ * the rest. A note's `number` can't say so, since an agent writes notes and could point it at a password.
+ */
+export const namesIdNumber = (name: string): boolean =>
+  /^(?:passport|national-id|nid|id|visa|license)\.|(?:^|[._-])passport(?:-?(?:no|num|number))?$/.test(name);

@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 
-import { pageHost, placement, savedDomain, ulid } from "@kipi/core";
+import { namesIdNumber, pageHost, placement, savedDomain, ulid } from "@kipi/core";
 import type { Placement } from "@kipi/core";
 
 import { canonical, recordCheck } from "./approvals.ts";
@@ -42,7 +42,11 @@ const getSecret = (sql: Sql, name: string): SecretRow | undefined =>
     name,
   )[0];
 
-const view = ({ name, domain, policy }: SecretRow): SecretView => ({ name, domain, policy });
+/** An ID number asks each time, whatever was chosen for it: once it's out, it can't be changed like a password. */
+const policyOf = ({ name, policy }: Pick<SecretRow, "name" | "policy">): Policy =>
+  policy === "allow" && namesIdNumber(name) ? "ask" : policy;
+
+const view = (row: SecretRow): SecretView => ({ name: row.name, domain: row.domain, policy: policyOf(row) });
 
 const ONLY_YOU: Forbidden = { status: "forbidden", reason: "Only you can see or change your secrets." };
 
@@ -94,6 +98,8 @@ export function saveSecret(
     return { error: "policy is ask, allow or never." };
   if (input.value !== undefined && (input.value === "" || input.value.length > MAX_VALUE))
     return { error: `A secret's value is 1 to ${MAX_VALUE} characters.` };
+  if (input.policy === "allow" && namesIdNumber(input.name))
+    return { error: "An ID number always asks for your passkey before it's filled in." };
   let domain: string | null | undefined = input.domain;
   if (typeof input.domain === "string") {
     domain = savedDomain(input.domain);
@@ -106,7 +112,11 @@ export function saveSecret(
     const next = {
       domain: domain === undefined ? (existing?.domain ?? null) : domain,
       policy:
-        input.policy !== undefined && isPolicy(input.policy) ? input.policy : (existing?.policy ?? "ask"),
+        input.policy !== undefined && isPolicy(input.policy)
+          ? input.policy
+          : existing
+            ? policyOf(existing)
+            : "ask",
     };
     if (next.policy === "allow" && next.domain === null)
       return { error: "A secret filled without asking needs the domain it's for." };
@@ -198,7 +208,7 @@ export function readSecrets(
       unseal(key, Buffer.from(row.ciphertext, "base64"), `secret:${name}`),
     ).toString();
     secrets.push(
-      ids.has(name) || ID_NAME.test(name)
+      ids.has(name) || namesIdNumber(name)
         ? {
             ...view(row),
             masked: `${"*".repeat(Math.max(value.length - 3, 0))}${value.slice(-3)}`,
@@ -249,12 +259,7 @@ const savedDomains = (sql: Sql): ReadonlyArray<string> =>
     .all<{ domain: string }>("SELECT DISTINCT domain FROM secrets WHERE domain IS NOT NULL")
     .map(({ domain }) => domain);
 
-/**
- * An ID number, by the secret's own name: the passport reader gives `passport.`, and the person gives the rest. A note's
- * `number` can't make one, since an agent writes notes and could point it at a password.
- */
-const ID_NAME = /^(?:passport|national-id|nid|id|visa|license)\./;
-const fillsAnywhere = ({ name, domain }: SecretRow) => domain === null && ID_NAME.test(name);
+const fillsAnywhere = ({ name, domain }: SecretRow) => domain === null && namesIdNumber(name);
 
 /**
  * Why a secret can't go to a page. An ID number with no saved site may go to any, since every portal asks for the same
@@ -277,7 +282,7 @@ function refusal(sql: Sql, secret: SecretRow, host: string): string | undefined 
   if (where === "lookalike")
     return `${host} imitates ${secret.domain}, where ${secret.name} is saved: it may be a phishing page. Don't enter anything there, and tell the person.`;
   if (where === "elsewhere")
-    return `${secret.name} is saved for ${secret.domain}, and ${host} isn't on it.${ID_NAME.test(secret.name) ? " It is an ID number: with its site cleared under Passwords and IDs, it fills on any site the person approves." : ""}`;
+    return `${secret.name} is saved for ${secret.domain}, and ${host} isn't on it.${namesIdNumber(secret.name) ? " It is an ID number: with its site cleared under Passwords and IDs, it fills on any site the person approves." : ""}`;
   return undefined;
 }
 
@@ -359,7 +364,7 @@ export function pendingFills(sql: Sql, url: string, ctx: Context): Array<FillVie
         if (!secret || refusal(sql, secret, host) !== undefined) return fill;
         secrets.push(secret);
       }
-      if (!secrets.some((secret) => secret.policy === "ask")) return fill;
+      if (!secrets.some((secret) => policyOf(secret) === "ask")) return fill;
       return { ...fill, challenge: fillHash(fill.id, host, secrets) };
     });
 }
@@ -415,7 +420,7 @@ export function releaseFill(
       if (refused !== undefined) return { error: refused };
       secrets.push(secret);
     }
-    if (secrets.some((secret) => secret.policy === "ask")) {
+    if (secrets.some((secret) => policyOf(secret) === "ask")) {
       const plan = fillPlan(fill.id, host, secrets);
       const challenge = hash(plan);
       if (!signed) return { status: "needsApproval", challenge, host };

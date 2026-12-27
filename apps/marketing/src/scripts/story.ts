@@ -317,7 +317,9 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     const u = (at - ASK_FROM) / ASK - now;
     const asking = at >= ASK_FROM && u <= 1 ? asks[now] : undefined;
     const glow = easeOut(progress(u, 0.02, 0.16)) * (1 - progress(u, 0.88, 1));
-    cloud.draw(open, holes, asking && holeIn(disc, asking.hole), glow);
+    // On a page that stays still the amber dot doesn't travel, so the logo has its own.
+    if (still) cloud.draw(open, holes, holeIn(disc, AMBER), 1);
+    else cloud.draw(open, holes, asking && holeIn(disc, asking.hole), glow);
   }
 
   // --- The papers

@@ -395,6 +395,40 @@ describe("files", () => {
     expect(answer).not.toHaveProperty("left");
   });
 
+  it("hands a passport over once for each passkey check, though two agents ask at the same time", async () => {
+    const res = await mf.dispatchFetch(`${SITE}/api/files`, {
+      method: "POST",
+      headers: { ...tab("one-look"), "content-type": "image/jpeg" },
+      body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new TextEncoder().encode("a passport")]),
+    });
+    const { file, sidecar } = WithSidecar.assert(await res.json());
+    const send = (path: string, body: object, proved = false) =>
+      mf.dispatchFetch(`${SITE}/api/files/${file.sha256}/${path}`, {
+        method: "POST",
+        headers: {
+          ...(proved ? proving("one-look") : tab("one-look")),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+    expect(await (await send("kind", { kind: "passport" })).json()).toMatchObject({
+      file: { class: "vault" },
+    });
+    const base = await record("one-look");
+    const agents = await Promise.all([0, 1].map(() => base.addConnection({ kind: "cli" })));
+    for (const { id } of agents) await base.setGrants(id, { level: "write", sensitive: true, holdDays: 0 });
+    const askAll = () =>
+      Promise.all(agents.map(({ id }) => base.tool({ connectionId: id }, "photos", { id: sidecar })));
+
+    for (const _ of [0, 1]) {
+      const { challenge } = Challenge.assert(await (await send("share", { on: true })).json());
+      expect((await send("share", { on: true, challenge }, true)).status).toBe(200);
+      const seen = (await askAll()).filter((answer) => answer.ok);
+      expect(seen).toMatchObject([{ value: { message: expect.stringContaining("closed after this look") } }]);
+      expect((await askAll()).filter((answer) => answer.ok)).toHaveLength(0);
+    }
+  });
+
   it("refuses changes from another origin's pages", async () => {
     const res = await mf.dispatchFetch(`${SITE}/api/files`, {
       method: "POST",

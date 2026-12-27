@@ -729,6 +729,27 @@ function confirm(
 export const showable = (file: Pick<FileRow, "mime" | "class">) =>
   isImage(file.mime) || (isPdf(file.mime) && (file.class === "unclassified" || file.class === "vault"));
 
+/** How long a vault document waits for the look its person allowed, before it closes by itself. */
+export const LOOK_MS = 15 * 60_000;
+
+/** Closes the vault documents nobody looked at in time, and any shared before a look ended. */
+export function closeLooks(sql: Sql, now: number): void {
+  const closed = sql.all(
+    "UPDATE files SET sharedAt = NULL WHERE class = 'vault' AND sharedAt <= ? RETURNING sha256",
+    now - LOOK_MS,
+  );
+  if (closed.length > 0) filesChanged(sql);
+}
+
+/** A vault document is seen once for each passkey check. Any other photo stays open until its person closes it. */
+export function endLook(sql: Sql, { sha256 }: Pick<FileRow, "sha256">): void {
+  const closed = sql.all(
+    "UPDATE files SET sharedAt = NULL WHERE class = 'vault' AND sharedAt IS NOT NULL AND sha256 = ? RETURNING sha256",
+    sha256,
+  );
+  if (closed.length > 0) filesChanged(sql);
+}
+
 const sharePlan = (file: FileRow) => ({ share: { sha256: file.sha256, shares: file.shares } });
 
 export const shareHash = (file: FileRow): string =>
@@ -865,7 +886,8 @@ function photoView(sql: Sql, connection: Connection, note: NoteRow, file: FileRo
   };
 }
 
-export function unorganizedPhotos(sql: Sql, connection: Connection): Array<PhotoView> {
+export function unorganizedPhotos(sql: Sql, connection: Connection, now: number): Array<PhotoView> {
+  closeLooks(sql, now);
   return sql
     .all<{ id: string }>(
       "SELECT id FROM notes WHERE deletedAt IS NULL AND type = 'Document' AND path LIKE ? ORDER BY path",
@@ -882,7 +904,9 @@ export function photoFor(
   sql: Sql,
   connection: Connection,
   noteId: string,
+  now: number,
 ): { readonly view: PhotoView; readonly file: FileRow } | { readonly error: string } {
+  closeLooks(sql, now);
   const photo = photoOf(sql, connection, noteId);
   if (!photo) return { error: `No photo's note with id ${noteId}.` };
   const unreadable = photoUnreadable(photo.file);

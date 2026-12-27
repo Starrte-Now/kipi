@@ -530,7 +530,7 @@ export const handoffCases: Record<string, Case> = {
       same(shown(sql, heic.sidecar).reach, { via: "photo", scan: false, shared: false, unreadable: "type" });
       equal(shown(sql, heic.sidecar).prompt, undefined);
       equal(message(heic.sidecar), "Models don't read this kind of picture. Ask the person what it shows.");
-      same(photoFor(sql, granted.connection, heic.sidecar), {
+      same(photoFor(sql, granted.connection, heic.sidecar, T0), {
         error: "Models don't read this kind of picture. Ask the person what it shows.",
       });
       const large = upload(
@@ -541,7 +541,7 @@ export const handoffCases: Record<string, Case> = {
       );
       same(shown(sql, large.sidecar).reach, { via: "photo", scan: false, shared: false, unreadable: "size" });
       equal(message(large.sidecar), "It's larger than the 5 MB a model takes. Ask the person what it shows.");
-      same(photoFor(sql, granted.connection, large.sidecar), {
+      same(photoFor(sql, granted.connection, large.sidecar, T0), {
         error: "It's larger than the 5 MB a model takes. Ask the person what it shows.",
       });
 
@@ -707,7 +707,7 @@ export const handoffCases: Record<string, Case> = {
         message(vaulted.sidecar),
         "This scan's pages aren't images Kipi can hand over. Ask the person what it shows.",
       );
-      same(photoFor(sql, granted.connection, vaulted.sidecar), {
+      same(photoFor(sql, granted.connection, vaulted.sidecar, T0), {
         error: "This scan's pages aren't images Kipi can hand over. Ask the person what it shows.",
       });
       const vaultedRow = getFile(sql, vaulted.sha256);
@@ -740,7 +740,7 @@ export const handoffCases: Record<string, Case> = {
         message(flate.sidecar),
         "This scan's pages aren't images Kipi can hand over. Ask the person what it shows.",
       );
-      same(photoFor(sql, granted.connection, flate.sidecar), {
+      same(photoFor(sql, granted.connection, flate.sidecar, T0), {
         error: "This scan's pages aren't images Kipi can hand over. Ask the person what it shows.",
       });
 
@@ -792,7 +792,7 @@ export const handoffCases: Record<string, Case> = {
         unreadable: "pages",
       });
       equal(shown(sql, legacy.sidecar).prompt, undefined);
-      same(photoFor(sql, granted.connection, legacy.sidecar), {
+      same(photoFor(sql, granted.connection, legacy.sidecar, T0), {
         error: "This scan's pages aren't images Kipi can hand over. Ask the person what it shows.",
       });
       ok("file" in shareFile(sql, legacy.sha256, false, human));

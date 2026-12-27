@@ -20,7 +20,7 @@ Open the note, press **More** (the three dots under its name), then **Privacy**,
 
 ### Secrets
 
-Save portal logins and numbers under **Settings → Passwords and IDs**, which never shows a value. Notes refer to a secret by name. A value leaves the vault only into a form on its saved domain when you press **Fill** in the [browser extension](./extension.md), or, for an ID number saved without a domain, into a site your passkey approves, or into an agent's answer when you allowed direct reads for that agent ([Connect an agent](./connect-an-agent.md#sensitive-notes-and-direct-reads)). An identity number that an ID document note names shows only its last 3 characters, and each read is logged by name.
+Save portal logins and numbers under **Settings → Passwords and IDs**, which never shows a value. Notes refer to a secret by name. A value leaves the vault only into a form on its saved domain when you press **Fill** in the [browser extension](./extension.md), or, for an ID number saved without a domain, into a site your passkey approves, or into an agent's answer when you allowed direct reads for that agent ([Connect an agent](./connect-an-agent.md#sensitive-notes-and-direct-reads)). An identity number that an ID document note names shows only its last 3 characters, and each read is logged by name. An ID number, such as one named `passport.bgd` or `my-passport`, asks for your passkey every time it's filled in, on every site.
 
 ### Files and scans
 
@@ -33,6 +33,7 @@ Save portal logins and numbers under **Settings → Passwords and IDs**, which n
 - **A Word file that holds more than it prints** is treated the same way: one with a picture, a chart, a comment, a change you haven't accepted, hidden text, a macro or an attached file. Accept the changes and delete the comments in Word, then add it again, and it can clear.
 - **Vault documents** (passports, national IDs, visas, bank statements) are stored encrypted and never searched. Agents get a redacted summary. A passport's name, nationality, and dates go to its note, and its number goes to the vault. You view the original on the site after a passkey check.
 - **Photos and scans** are never cleared, because Kipi can't vouch it read all of them. Your agent sees one only if you open it on the site and let your Claude see it, with your passkey, and only if the agent has sensitive access. Turning that off takes effect at once and needs no passkey.
+- **A passport, ID, visa or bank statement closes by itself**: Letting your Claude see one opens it for one look. It closes once an agent has looked, or after **15 minutes** if none did. Each new look needs your passkey again.
 
 ## What needs your passkey
 
@@ -42,7 +43,8 @@ One Kipi passkey signs you in and approves changes. An agent's change that touch
 - Deleting more than 5 notes, or an update matching more than 20.
 - Loosening privacy: making a sensitive note normal, or turning **Help improve search** back on.
 - Giving a connection more access: more notes, a higher level, sensitive access, or direct reads of secrets.
-- Filling with a secret set to **Ask for my passkey each time**, or letting a secret fill without asking on a new domain.
+- Filling in an ID number, filling with a secret set to **Ask for my passkey each time**, or letting any other secret fill without asking on a new domain.
+- Letting your Claude see a photo or a scan. For a passport or an ID, that's each look.
 - Every organize run, and any change to your types or top-level folders, including undoing one.
 
 Agents, tokens, settings notes, and chat clients can only link you to the approval page. No agent can approve.

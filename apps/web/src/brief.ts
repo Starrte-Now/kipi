@@ -1,25 +1,10 @@
-import { requirementsOf, str } from "@kipi/core";
-import type { Item, QuestionNote } from "@kipi/core";
-
-import { glance } from "./glance.ts";
-import { choiceLabel, plainly, plainLine } from "./names.ts";
-import { nextDeadline } from "./shelves.ts";
-
-/** What agents used in the last week (`usedLately`, packages/base/src/audit.ts). */
-export interface Used {
-  readonly by: ReadonlyArray<string>;
-  readonly notes: ReadonlyArray<{ readonly id: string; readonly times: number }>;
-}
-
-/** Words that stand for notes: one of them, or every one of a kind. */
-export interface Phrase {
-  readonly text: string;
-  readonly ids: ReadonlyArray<string>;
-  /** The kind they are all of, when the words mean the whole kind. */
-  readonly all?: string;
-}
-
-export type Sentence = ReadonlyArray<string | Phrase>;
+import { ahead } from "./asking.ts";
+import type { Carried } from "./asking.ts";
+import { plainly } from "./names.ts";
+import { leading, near, together } from "./naming.ts";
+import type { Naming, Told } from "./naming.ts";
+import { isPart, namesAt, titleOf, withName } from "./place.ts";
+import type { Place } from "./place.ts";
 
 const AIS = new Map([
   ["claude.ai", "Claude"],
@@ -29,176 +14,246 @@ const AIS = new Map([
 export const aiName = (by: ReadonlyArray<string>): string =>
   (by.length === 1 && AIS.get(by[0] ?? "")) || "Your AI";
 
-const MOST = 5;
-const NAMED = 2;
-const LONG = 46;
+/** Words that lead somewhere: to a note, or to a page of Home. */
+export type Phrase =
+  | { readonly text: string; readonly note: string; readonly step?: "newer" | "older" }
+  | { readonly text: string; readonly place: Place; readonly count?: number; readonly soft?: true };
+export type Sentence = ReadonlyArray<string | Phrase>;
+
+/** "a", "a and b", "a, b and c". */
+const listed = (parts: ReadonlyArray<string | Phrase>): Sentence =>
+  parts.flatMap((part, i) => (i === 0 ? [part] : [i === parts.length - 1 ? " and " : ", ", part]));
+
+const LONG = 60;
 /** A title that fits in a sentence. What was cut is read in full a press away. */
 function short(title: string): string {
   if (title.length <= LONG) return title;
   const cut = title.slice(0, LONG);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), LONG / 2)).replace(/[\s,:;.]+$/, "")}…`;
 }
-
-const one = (item: Item, text: string): Phrase => ({ text: short(plainLine(text)), ids: [item.noteId] });
-
-/** "a", "a and b", "a, b and c". */
-const listed = (parts: ReadonlyArray<string | Phrase>): Sentence =>
-  parts.flatMap((part, i) => (i === 0 ? [part] : [i === parts.length - 1 ? " and " : ", ", part]));
-
-/** The first few by name, and the rest by how many they are. */
-function some(items: ReadonlyArray<Item>, type: string, nameOf: (item: Item) => string): Sentence {
-  const named = items.slice(0, items.length === NAMED + 1 ? NAMED + 1 : NAMED);
-  const more = items.length - named.length;
-  return listed([
-    ...named.map((item) => one(item, nameOf(item))),
-    ...(more > 0 ? [{ text: `${more}\u00a0more`, ids: items.map(({ noteId }) => noteId), all: type }] : []),
-  ]);
-}
+const one = ({ id, title }: Told): Phrase => ({ text: short(title), note: id });
+const count = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 const DAY_MS = 86_400_000;
-const SOON_DAYS = 183;
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const DAY_AND_YEAR = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-const AT: Readonly<Record<string, string>> = {
-  internship: "You're interning at ",
-  research: "You do research at ",
-  volunteer: "You volunteer at ",
-};
+const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+export const daysAgo = (made: number, now: number) =>
+  Math.max(0, Math.round((midnight(now) - midnight(made)) / DAY_MS));
 
+/** The day a note was kept, as people say it. */
+export function whenOf(made: number, now: number): string {
+  const days = daysAgo(made, now);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return WEEKDAY.format(made);
+  const thisYear = new Date(made).getFullYear() === new Date(now).getFullYear();
+  return (thisYear ? DAY : DAY_AND_YEAR).format(made);
+}
+
+const YEAR = 330;
+/** A day to come. The year goes without saying while there's less than one to go. */
+export const dayAhead = (day: string, now: number) =>
+  (Date.parse(day) - now) / DAY_MS < YEAR ? plainly(day).replace(/ \d{4}$/, "") : plainly(day);
+
+/** "leaves 3 April", by the label the note already has. */
+const coming = ({ detail: { label, day = "" } }: Carried, now: number) =>
+  `${label === "Date" ? "" : `${/^\p{Lu}\p{Ll}/u.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label} `}${dayAhead(day, now)}`;
+
+interface Asking {
+  readonly naming: Naming;
+  readonly now: number;
+  /** How many things a note still lacks, for one that lists what it needs. */
+  readonly missing: (noteId: string) => number;
+}
+
+function next(notes: ReadonlyArray<Told>, { now, missing }: Asking): Sentence | undefined {
+  const [first] = ahead(notes, now);
+  if (!first) return undefined;
+  const left = missing(first.note.id);
+  const lacks = left > 0 ? `, with ${left} ${left === 1 ? "thing" : "things"} still missing.` : ".";
+  return ["Next is ", one(first.note), `, ${coming(first, now)}${lacks}`];
+}
+
+const latest = ([newest]: ReadonlyArray<Told>): Sentence | undefined =>
+  newest && ["The latest is ", one(newest), "."];
+
+const FEW = 3;
 /**
- * The record said back in a few sentences: what is due, what runs out, what was settled, then what the person does.
- * Each is a fixed pattern filled from fields, so it says nothing the record doesn't, at once and offline.
+ * The record said back: what is next, and the names it keeps coming back to. One rule for every record, filled from
+ * the notes themselves, so it says nothing they don't, at once and offline.
  */
-export function briefOf(...from: Parameters<typeof said>): ReadonlyArray<Sentence> {
-  // A title that was cut has its own stop.
-  return said(...from).map((parts) =>
-    parts.map((part, i) => {
-      const before = parts[i - 1];
-      return part === "." && typeof before === "object" && before.text.endsWith("…") ? "" : part;
-    }),
+export function briefOf(asking: Asking, hidden: number): ReadonlyArray<Sentence> {
+  const { naming } = asking;
+  const top = leading(naming);
+  const soon = next(naming.notes, asking);
+  const names: Sentence =
+    top.length > 0
+      ? [
+          "Your notes keep coming back to ",
+          ...listed(top.map(({ name, ids }) => ({ text: name, place: { name }, count: ids.length }))),
+          ".",
+          ...(naming.names.length > FEW || hidden > 0
+            ? [
+                " ",
+                {
+                  text: `Browse ${count(naming.names.length, "name")}`,
+                  place: { view: "names" },
+                  soft: true,
+                } as const,
+                ".",
+              ]
+            : []),
+        ]
+      : hidden > 0
+        ? [{ text: `See the ${count(hidden, "name")} you hid`, place: { view: "names" } }, "."]
+        : ["A name that keeps turning up gets a page of its own here."];
+  return [soon ?? (top.length === 0 ? latest(naming.notes) : undefined), names].filter(
+    (sentence) => sentence !== undefined,
   );
 }
 
-function said(
-  items: ReadonlyArray<Item>,
-  notes: ReadonlyArray<QuestionNote>,
-  used: Used | undefined,
-  now: number,
+/** What the notes of one page say between them. */
+export function partSaid(
+  place: Place,
+  notes: ReadonlyArray<Told>,
+  ai: string,
+  asking: Asking,
 ): ReadonlyArray<Sentence> {
-  const byId = new Map(notes.map((note) => [note.id, note]));
-  const times = new Map(used?.notes.map((note) => [note.id, note.times]));
-  const field = (item: Item, name: string) => str(byId.get(item.noteId)?.data[name]);
-  const titleOf = (item: Item) => field(item, "title") ?? glance(item.headline).name;
-  // What an AI keeps coming back to is what is going on. Ids sort by when they were made, so the newest breaks a tie.
-  const lively = items
-    .filter(({ superseded }) => !superseded)
-    .toSorted(
-      (a, b) => (times.get(b.noteId) ?? 0) - (times.get(a.noteId) ?? 0) || (a.noteId < b.noteId ? 1 : -1),
-    );
-  const of = (type: string) => lively.filter((item) => item.type === type);
-  const lines: Array<Sentence> = [];
-
-  const next = nextDeadline(notes, now);
-  const due = next && lively.find(({ noteId }) => noteId === next.noteId);
-  if (next && due) {
-    const application = byId.get(next.noteId);
-    const missing = application
-      ? requirementsOf(application, notes, now).filter(({ status }) => status === "missing").length
-      : 0;
-    const when = next.days === 0 ? "today" : next.days === 1 ? "tomorrow" : `on ${plainly(next.date)}`;
-    lines.push([
-      one(due, next.title || titleOf(due)),
-      ` is due ${when}`,
-      missing > 0 ? `, with ${missing} ${missing === 1 ? "thing" : "things"} still missing.` : ".",
-    ]);
-  }
-
-  const [ending] = lively
-    .flatMap((item) => {
-      const date = field(item, "expires");
-      const at = date === undefined ? Number.NaN : Date.parse(date);
-      return date !== undefined && at >= now - DAY_MS && at <= now + SOON_DAYS * DAY_MS
-        ? [{ item, date }]
-        : [];
-    })
-    .toSorted((a, b) => a.date.localeCompare(b.date));
-  if (ending) {
-    const test = field(ending.item, "test");
-    lines.push([
-      one(ending.item, test === undefined ? titleOf(ending.item) : choiceLabel(test)),
-      ` runs out ${ending.date.length === 7 ? "in" : "on"} ${plainly(ending.date)}.`,
-    ]);
-  }
-
-  const decided = (item: Item) => field(item, "decided") ?? field(item, "date") ?? "";
-  const [decision] = of("Decision").toSorted((a, b) => decided(b).localeCompare(decided(a)));
-  if (decision) lines.push(["You decided: ", one(decision, titleOf(decision)), "."]);
-
-  const projects = of("Project");
-  if (projects.length > 0)
-    lines.push([
-      projects.length === 1 ? "You have a project, " : "Your projects include ",
-      ...some(projects, "Project", titleOf),
-      ".",
-    ]);
-
-  const roles = of("Role");
-  const orgOf = (item: Item) => field(item, "org") ?? titleOf(item);
-  const current = roles.filter(({ noteId }) => byId.get(noteId)?.data["current"] === true);
-  const [job] = current;
-  if (job && current.length === 1)
-    lines.push([AT[field(job, "kind") ?? ""] ?? "You work at ", one(job, orgOf(job)), "."]);
-  else if (roles.length > 0)
-    lines.push([
-      current.length > 0 ? "You work at " : "You've worked at ",
-      ...some(current.length > 0 ? current : roles, "Role", orgOf),
-      ".",
-    ]);
-
-  const [degree] = of("Education");
-  if (degree) {
-    const place = field(degree, "institution");
-    const studying = byId.get(degree.noteId)?.data["current"] === true;
-    lines.push([
-      studying ? "You're studying " : "You studied ",
-      one(degree, field(degree, "degree") ?? titleOf(degree)),
-      place === undefined ? "." : ` at ${place}.`,
-    ]);
-  }
-
-  const papers = of("Paper");
-  const [paper] = papers;
-  if (paper)
-    lines.push(
-      papers.length === 1
-        ? ["You wrote ", one(paper, titleOf(paper)), "."]
+  const names = namesAt(place);
+  if (notes.length === 0)
+    return names.length > 1
+      ? [
+          ["No note mentions both any more."],
+          ["Look under ", ...listed(names.map((name) => ({ text: name, place: { name } }))), "."],
+        ]
+      : [["Nothing here now."]];
+  const others =
+    names.length > 0
+      ? together(
+          asking.naming,
+          names,
+          notes.map(({ id }) => id),
+        )
+      : [];
+  const used = notes.filter((note) => note.used > 0);
+  const worked: Sentence | undefined =
+    used.length === 0 || place.week !== undefined
+      ? undefined
+      : used.length === notes.length
+        ? [
+            `${ai} used ${notes.length === 1 ? "it" : notes.length === 2 ? "both" : `all ${notes.length}`} this week.`,
+          ]
         : [
-            "You've written ",
-            { text: `${papers.length}\u00a0papers`, ids: papers.map(({ noteId }) => noteId), all: "Paper" },
-            ".",
-          ],
-    );
+            `${ai} used `,
+            { text: `${used.length} of these`, place: { ...place, week: "used" } },
+            " this week.",
+          ];
+  return [
+    next(notes, asking) ?? latest(notes),
+    others.length > 0
+      ? [
+          `${names.length > 1 ? "They come" : "It comes"} up with `,
+          ...listed(
+            others.map(({ name, count: times }) => ({
+              text: name,
+              place: withName(place, name),
+              count: times,
+            })),
+          ),
+          ".",
+        ]
+      : undefined,
+    worked,
+  ].filter((sentence) => sentence !== undefined);
+}
 
-  const named = new Set(
-    lines
-      .slice(0, MOST - 1)
-      .flatMap((parts) =>
-        parts.flatMap((part) => (typeof part === "string" || part.all !== undefined ? [] : part.ids)),
+/** The same while something is being typed: how much says it, and what comes up with it. */
+export function answerSaid(
+  place: Place,
+  notes: ReadonlyArray<Told>,
+  ai: string,
+  asking: Asking,
+): ReadonlyArray<Sentence> {
+  const asked = `“${(place.q ?? "").trim()}”`;
+  const where = isPart(place) ? ` in ${titleOf(place, ai)}` : "";
+  if (notes.length === 0) return [[`Nothing mentions ${asked}${where || " yet"}.`]];
+  const says = place.any
+    ? `${notes.length === 1 ? "has" : "have"} the words`
+    : `mention${notes.length === 1 ? "s" : ""}`;
+  const others =
+    notes.length > 1
+      ? together(
+          asking.naming,
+          [(place.q ?? "").trim(), ...namesAt(place)],
+          notes.map(({ id }) => id),
+        )
+      : [];
+  return [
+    [`${count(notes.length, "note")} ${says} ${asked}${where}.`],
+    next(notes, asking),
+    others.length > 0
+      ? ([
+          "It comes up with ",
+          ...listed(others.map(({ name, count: times }) => ({ text: name, place: { name }, count: times }))),
+          ".",
+        ] satisfies Sentence)
+      : undefined,
+  ].filter((sentence) => sentence !== undefined);
+}
+
+const step = (note: Told, by: "newer" | "older"): Phrase => ({
+  text: short(note.title),
+  note: note.id,
+  step: by,
+});
+
+const MANY = 8;
+const CLOSE = 2;
+/** Around one note: the names in it, the notes most like it, and where it falls among those it was opened from. */
+export function aroundOf(
+  id: string,
+  { naming, now }: Pick<Asking, "naming" | "now">,
+  list: { readonly notes: ReadonlyArray<Told>; readonly label: string },
+): { readonly said: ReadonlyArray<Sentence>; readonly falls: Sentence | undefined } {
+  const byId = new Map(naming.notes.map((note) => [note.id, note]));
+  const titles = Map.groupBy(naming.notes, ({ title }) => title);
+  // Two notes of one name are told apart by their days.
+  const told = (note: Told): Sentence =>
+    (titles.get(note.title)?.length ?? 0) > 1 ? [one(note), `, ${whenOf(note.made, now)}`] : [one(note)];
+  const at = list.notes.findIndex((note) => note.id === id);
+  const newer = at > 0 ? list.notes[at - 1] : undefined;
+  const older = at === -1 ? undefined : list.notes[at + 1];
+  const close = near(naming, id)
+    .filter((other) => other !== newer?.id && other !== older?.id)
+    .slice(0, CLOSE)
+    .flatMap((other) => byId.get(other) ?? []);
+  const names = naming.on.get(id) ?? [];
+  const said: Array<Sentence> = [];
+  if (names.length > 0)
+    said.push([
+      "It mentions ",
+      ...listed(
+        names.slice(0, MANY).map(({ name, ids }) => ({ text: name, place: { name }, count: ids.length })),
       ),
-  );
-  const also = lively.filter(({ noteId }) => times.has(noteId) && !named.has(noteId)).slice(0, NAMED);
-  if (used && also.length > 0) {
-    const kept = lines.slice(0, MOST - 1);
-    return [
-      ...kept,
-      [
-        `${aiName(used.by)} ${kept.length > 0 ? "also " : ""}used `,
-        ...listed(also.map((item) => one(item, titleOf(item)))),
-        " this week.",
-      ],
-    ];
-  }
-  const [newest] = lively.toSorted((a, b) => (a.noteId < b.noteId ? 1 : -1));
-  if (lines.length === 0 && newest)
-    return [["The last thing you kept is ", one(newest, titleOf(newest)), "."]];
-  return lines.slice(0, MOST);
+      ".",
+    ]);
+  if (close.length > 0)
+    said.push([
+      close.length === 1 ? "A related note is " : "Related notes are ",
+      ...close.flatMap((note, i) => (i === 0 ? told(note) : [" and ", ...told(note)])),
+      ".",
+    ]);
+  else if (names.length === 0 && byId.has(id)) said.push(["Nothing else mentions this yet."]);
+  const falls: Sentence | undefined =
+    newer && older
+      ? [`In ${list.label}, between `, step(older, "older"), " and ", step(newer, "newer"), "."]
+      : older
+        ? [`The newest in ${list.label}, after `, step(older, "older"), "."]
+        : newer
+          ? [`The first in ${list.label}, before `, step(newer, "newer"), "."]
+          : undefined;
+  return { said, falls };
 }

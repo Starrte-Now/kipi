@@ -12,6 +12,7 @@ const GROUPS = [
       [["2"], "Needs you"],
       [["3"], "Files"],
       [["4"], "Diary"],
+      [["5"], "Passwords and IDs"],
       [["b"], "Folders"],
       [["/"], "Find anything, or ⌘K"],
     ],
@@ -19,7 +20,7 @@ const GROUPS = [
   {
     title: "Move around",
     keys: [
-      [["j", "k"], "Next or previous in a list"],
+      [["j", "k"], "Next or previous, in a list or a note"],
       [["↵"], "Open it"],
       [["←", "→"], "Previous or next tab, or file"],
       [["esc"], "Back, or close"],
@@ -28,7 +29,8 @@ const GROUPS = [
   {
     title: "Do",
     keys: [
-      [["a"], "Add"],
+      [["n"], "New note"],
+      [["a"], "Add, where a page has its own way to"],
       [["e"], "Edit, answer or write"],
       [["y"], "It's right, accept or approve"],
       [["x"], "Reject"],

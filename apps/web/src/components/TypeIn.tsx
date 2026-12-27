@@ -9,6 +9,7 @@ import { arrival, reachable, useRecord } from "../record.ts";
 import { toast } from "../toast.tsx";
 import { choicesOf, kindsToType, typedNote } from "../typing.ts";
 import type { Asked } from "../typing.ts";
+import { Back } from "./Back.tsx";
 import { Pick } from "./Pick.tsx";
 
 type Kind = ReturnType<typeof kindsToType>[number];
@@ -148,6 +149,9 @@ export function TypedForm({
   );
 }
 
+/** The forms, before anyone has picked one. */
+export const ANY = "any";
+
 /** A fact typed in by hand: what kind of thing it is, then the few details it's no use without. */
 export function TypeIn() {
   const { manifest } = useRecord();
@@ -156,7 +160,8 @@ export function TypeIn() {
   const kind = kinds.find(({ type }) => type === picked);
   return (
     <section className="type-in">
-      <h1>Type it in</h1>
+      <Back />
+      <h1>Fill in a form</h1>
       <p>What do you want to add?</p>
       <nav aria-label="Kinds" className="type-in-kinds">
         {kinds.map(({ type, label }) => (

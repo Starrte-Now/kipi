@@ -5,8 +5,7 @@ import { useState } from "react";
 
 import { choiceLabel } from "../names.ts";
 import { answer, questionsOf } from "../questions.ts";
-import { saveOnline, useRecord } from "../record.ts";
-import { noteTitle } from "./Palette.tsx";
+import { noteTitle, saveOnline, useRecord } from "../record.ts";
 import { Pick, Tickbox } from "./Pick.tsx";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { LIST } from "../motion.ts";

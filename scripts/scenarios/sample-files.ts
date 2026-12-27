@@ -27,7 +27,7 @@ const noFiles = (view: Locator) =>
   view.getByRole("alert").filter({ hasText: "This stage has no usercontent domain" });
 
 async function add(page: Page, path: string) {
-  await page.goto(new URL("/", page.url()).href);
+  await page.goto(new URL("/new", page.url()).href);
   await page.locator('input[type="file"]').first().setInputFiles(join(PEOPLE, path));
   await page.waitForURL(/\/(?:lock\?.*|n\/[0-9A-HJKMNP-TV-Z]{26})$/);
   if (new URL(page.url()).pathname === "/lock") await notPassports(page, 1);
@@ -75,9 +75,11 @@ export default {
         const text = page.locator(".reader-text");
         await text.getByText("Community clinic, two evenings a week since 2023").waitFor();
         await page.goto(new URL("/", page.url()).href);
-        await page.getByRole("button", { name: /^What do you need/ }).click();
-        await page.getByRole("combobox", { name: "Find anything" }).fill("two evenings");
-        await page.getByRole("option", { name: /Community clinic, two evenings/ }).click();
+        await page.getByRole("textbox", { name: "What do you need?" }).fill("two evenings");
+        await page
+          .getByRole("region", { name: "Inside your files" })
+          .getByRole("link", { name: /Community clinic, two evenings/ })
+          .click();
         await page.waitForURL(/\/files\//);
         if (page.url() === cv || page.url().includes("evenings"))
           throw new Error("The search opened the wrong page, or left her words in its address");
@@ -94,8 +96,11 @@ export default {
         await page.getByRole("textbox", { name: "What is it?" }).fill("Birth certificate");
         await page.getByRole("button", { name: "Save", exact: true }).click();
         await page.getByText("Birth certificate. Saved.").first().waitFor();
-        await page.goto(new URL("/#Document", page.url()).href);
-        await page.getByRole("link", { name: "Birth certificate", exact: true }).waitFor();
+        await page.goto(new URL("/", page.url()).href);
+        await page
+          .getByRole("region", { name: "Notes" })
+          .getByRole("link", { name: /Birth certificate/ })
+          .waitFor();
       },
     },
   ],

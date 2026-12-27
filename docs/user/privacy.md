@@ -24,7 +24,7 @@ Save portal logins and numbers under **Settings → Passwords and IDs**, which n
 
 ### Passports and IDs in Kipi's lock
 
-Press **Add → A passport or ID** and type it in once. It's locked on your device with your passkey before anything is sent. Kipi's server and team hold only scrambled data they can't open, and no AI gets even that.
+Press **New note → Lock a passport or ID** and type it in once. It's locked on your device with your passkey before anything is sent. Kipi's server and team hold only scrambled data they can't open, and no AI gets even that.
 
 1. Choose **Passport** or **National ID**, type what's printed on it, and pick its photo page if you want that kept too. Kipi doesn't scan or read the photo.
 2. Press **Lock it with your passkey**.

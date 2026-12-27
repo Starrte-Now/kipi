@@ -1,3 +1,5 @@
+import type { Page } from "playwright";
+
 import * as S from "effect/Schema";
 import type { ToolAnswer } from "./agent.ts";
 import type { Scenario } from "./scenario.ts";
@@ -11,6 +13,20 @@ const MOVED_QUESTION = "Did you attend the Berlin workshop?";
 const MOVED_PATH = "facts/roles/moved-question.md";
 const ANSWER_TEXT = "Winter 2027";
 const runs = new Map<string, { readonly openId: string; readonly movedId: string }>();
+
+/** Find has a note and none of the questions, whose words it is given to look for. */
+async function findsOnly(page: Page, title: string) {
+  await page.goto(new URL("/", page.url()).href);
+  const line = page.getByRole("textbox", { name: "What do you need?" });
+  const notes = page.getByRole("region", { name: "Notes" });
+  await line.fill(title);
+  await notes.getByRole("link", { name: new RegExp(title) }).waitFor();
+  for (const question of [OPEN_QUESTION, MOVED_QUESTION]) {
+    await line.fill(question);
+    await page.getByText(`Nothing mentions “${question}” yet.`).waitFor();
+  }
+  await line.fill("");
+}
 
 export default {
   empty: true,
@@ -60,33 +76,26 @@ export default {
       },
     },
     {
-      name: "stored Question notes stay out of the record tree and command palette before answering",
+      name: "stored Question notes stay out of the record tree and out of Find before answering",
       run: async (page) => {
         if ((await page.getByRole("treeitem", { name: OPEN_QUESTION }).count()) !== 0)
           throw new Error(`open Question note appeared in the record tree`);
         if ((await page.getByRole("treeitem", { name: MOVED_QUESTION }).count()) !== 0)
           throw new Error("moved Question note appeared in the record tree");
 
-        await page.getByRole("button", { name: "Find anything" }).click();
-        await page.getByRole("combobox", { name: "Find anything" }).waitFor();
-        const showAll = page.getByRole("option", { name: /^Show all \d+ notes$/ });
-        await page.getByRole("option").first().waitFor();
-        if ((await showAll.count()) !== 0) await showAll.click();
-        await page.getByRole("option", { name: new RegExp(IN_QUESTIONS_TITLE) }).waitFor();
-        if ((await page.getByRole("option", { name: new RegExp(OPEN_QUESTION) }).count()) !== 0)
-          throw new Error("open Question note appeared in the command palette");
-        if ((await page.getByRole("option", { name: new RegExp(MOVED_QUESTION) }).count()) !== 0)
-          throw new Error("moved Question note appeared in the command palette");
-        await page.keyboard.press("Escape");
+        await findsOnly(page, IN_QUESTIONS_TITLE);
       },
     },
     {
       name: "she answers and marks them in Needs you and they leave the pending list",
       run: async (page, { tag }) => {
         const { openId, movedId } = idsOf(tag);
-        await page.getByRole("button", { name: "Find anything" }).click();
-        await page.keyboard.type("needs you");
-        await page.getByRole("option", { name: "Needs you", exact: true }).click();
+        await page.goto(new URL("/", page.url()).href);
+        await page.getByRole("textbox", { name: "What do you need?" }).fill("needs you");
+        await page
+          .getByRole("region", { name: "In Kipi" })
+          .getByRole("link", { name: /Needs you/ })
+          .click();
         const openInput = page.getByLabel(OPEN_QUESTION);
         await openInput.waitFor();
         await openInput.fill(ANSWER_TEXT);
@@ -127,13 +136,7 @@ export default {
         if ((await page.getByRole("treeitem", { name: MOVED_QUESTION }).count()) !== 0)
           throw new Error("not-applicable moved Question note appeared in the folders");
 
-        await page.getByRole("button", { name: "Find anything" }).click();
-        await page.getByRole("option", { name: new RegExp(ORDINARY_TITLE) }).waitFor();
-        if ((await page.getByRole("option", { name: new RegExp(OPEN_QUESTION) }).count()) !== 0)
-          throw new Error("answered Question note appeared in the command palette");
-        if ((await page.getByRole("option", { name: new RegExp(MOVED_QUESTION) }).count()) !== 0)
-          throw new Error("moved Question note appeared in the command palette");
-        await page.keyboard.press("Escape");
+        await findsOnly(page, ORDINARY_TITLE);
 
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(new URL("/?view=folders", page.url()).href);

@@ -1,27 +1,11 @@
-import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
-
 import { PHONE_PLACES, PLACES } from "../places.ts";
 import { PageLoading } from "./Loading.tsx";
 import { Mark } from "./Mark.tsx";
 
-const Place = ({
-  place: { to, label, icon: Glyph },
-  icon = false,
-}: {
-  readonly place: (typeof PLACES)[number];
-  readonly icon?: boolean;
-}) => (
+const Place = ({ place: { to, label } }: { readonly place: (typeof PLACES)[number] }) => (
   <a href={to} className={to === "/today" ? "needs-place" : undefined}>
-    {icon && <Glyph size={23} aria-hidden />}
     {label}
   </a>
-);
-
-const Add = ({ phone = false }: { readonly phone?: boolean }) => (
-  <button type="button" inert className="add-menu">
-    <Plus size={phone ? 23 : 17} weight="bold" aria-hidden />
-    Add
-  </button>
 );
 
 /**
@@ -42,27 +26,26 @@ export function Frame() {
           ))}
         </nav>
         <div className="bar-end">
-          <button type="button" inert className="find" aria-label="Find anything">
-            <MagnifyingGlass size={17} />
-            <span className="find-label">Find anything</span>
-            <kbd>⌘K</kbd>
-          </button>
-          <Add />
+          <a href="/#find" className="find">
+            Find
+          </a>
           <span className="account" />
+          <a href="/new" className="new-note">
+            New note
+          </a>
         </div>
       </header>
       <main className="main">
         <PageLoading />
       </main>
       <nav className="tabs" aria-label="Main, at the bottom">
-        <div>
-          {PHONE_PLACES.map((place) =>
-            place === "add" ? <Add key="add" phone /> : <Place key={place.to} place={place} icon />,
-          )}
-        </div>
-        <button type="button" inert aria-label="Find">
-          <MagnifyingGlass size={25} weight="bold" aria-hidden />
-        </button>
+        {PHONE_PLACES.map((place) => (
+          <Place key={place.to} place={place} />
+        ))}
+        <a href="/#find">Find</a>
+        <a href="/new" className="new-note" aria-label="New note">
+          New
+        </a>
       </nav>
     </div>
   );

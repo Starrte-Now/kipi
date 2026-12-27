@@ -1,11 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { Overview } from "../components/Overview.tsx";
+import { placeIn } from "../place.ts";
 
 export const Route = createFileRoute("/")({
-  validateSearch: ({ note, view }): { note?: string; view?: "timeline" | "folders" } => ({
-    ...(typeof note === "string" && { note }),
-    ...((view === "timeline" || view === "folders") && { view }),
-  }),
+  validateSearch: placeIn,
   component: Overview,
 });

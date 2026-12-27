@@ -3,6 +3,7 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen.ts";
 import { PageLoading } from "./components/Loading.tsx";
 import type { Asked } from "./components/Reader.tsx";
+import { followTrail } from "./trail.ts";
 import { crashed } from "./usage.ts";
 
 /** Between a list and one of its notes, either way. */
@@ -14,8 +15,6 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     scrollToTopSelectors: ["window", ".main"],
-    // A note opened beside the list has the list's own place, so closing it leaves the list where it was scrolled to.
-    getScrollRestorationKey: ({ state: { under, __TSR_key: key }, href }) => under ?? key ?? href,
     defaultPreload: "intent",
     // Nearly always the page is here already (Shell.tsx asks for them all). When it isn't, that is said at once.
     defaultPendingComponent: PageLoading,
@@ -24,6 +23,7 @@ export function getRouter() {
     // The router catches what a page throws while it renders, so the window never hears of it.
     defaultOnCatch: crashed,
   });
+  followTrail(router);
   // Only a note's title travels, between its line in a list and its own page. A view transition holds the whole page
   // still while the next one draws, so no other change of page waits for one.
   router.startViewTransition = (draw) => {
@@ -47,8 +47,8 @@ export function getRouter() {
 declare module "@tanstack/react-router" {
   interface HistoryState {
     readonly asked?: Asked;
-    /** On a note opened beside the list: the history entry of the list. */
-    readonly under?: string;
+    /** On Home, when it was gone to so as to look for something: "now" until the cursor is there. */
+    readonly finding?: "now" | "asked";
   }
   interface Register {
     router: ReturnType<typeof getRouter>;

@@ -52,6 +52,7 @@ export default {
       run: async (page, { agent }) => {
         const described = await agent.call("describe", {});
         if (!described.ok) throw new Error(described.error);
+        await page.getByRole("link", { name: "New note" }).first().click();
         await page
           .locator('input[type="file"]')
           .first()

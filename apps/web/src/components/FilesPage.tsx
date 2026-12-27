@@ -388,6 +388,7 @@ export function FilesPage() {
       <section className="files-page">
         <header className="record-head">
           <h1>Your files</h1>
+          <AddFile />
           <p role="status">{said}</p>
         </header>
         <Failed list={failed} />

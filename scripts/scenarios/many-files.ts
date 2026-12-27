@@ -16,6 +16,7 @@ export default {
     {
       name: "she adds a pile of files at once, and the one that can't be added says why",
       run: async (page) => {
+        await page.getByRole("link", { name: "New note" }).first().click();
         await page.locator('input[type="file"]').first().setInputFiles(papers);
         await notPassports(page, readdirSync(join(LEILA, "identity")).length);
         await page.waitForURL((url) => url.pathname === "/files");

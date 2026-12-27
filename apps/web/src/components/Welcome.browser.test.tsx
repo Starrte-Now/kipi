@@ -42,9 +42,9 @@ it("says what Kipi is for to someone with nothing in it, and gives one thing to 
     .toHaveTextContent("What are you applying for?");
   await expect.element(screen.getByText("Add files")).toBeVisible();
   // Asking an empty record anything, or reading it with an AI, comes later.
-  await expect.element(screen.getByRole("button", { name: /^What do you need/ })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Next is")).not.toBeInTheDocument();
   await expect.element(offer()).not.toBeInTheDocument();
-  await screen.getByRole("link", { name: "Type one in" }).click();
+  await screen.getByRole("link", { name: "Write something down" }).click();
   await vi.waitFor(() => expect(screen.router.state.location.pathname).toBe("/new"));
 });
 
@@ -59,7 +59,9 @@ it("offers to connect Claude once something is kept, until an AI has read it", a
   agent.connected = true;
   dispatchEvent(new Event("focus"));
   await expect.element(offer()).not.toBeInTheDocument();
-  await expect.element(screen.getByRole("button", { name: /^Study/ })).toBeVisible();
+  await expect
+    .element(screen.getByRole("region", { name: "Notes" }).getByText(/^IELTS Academic/))
+    .toBeVisible();
 });
 
 it("isn't offered again on this device once it's put off, even where nothing can be stored", async () => {
@@ -74,17 +76,8 @@ it("isn't offered again on this device once it's put off, even where nothing can
   }
   store.mockRestore();
   await using screen = await render(<Overview />);
-  await expect.element(screen.getByRole("button", { name: /^Study/ })).toBeVisible();
-  await expect.element(offer()).not.toBeInTheDocument();
-});
-
-it("leaves room for what forms ask, for as long as it isn't there", async () => {
-  withNotes(IELTS_2026);
-  await using screen = await render(<Overview />);
-  const slots = screen.getByRole("region", { name: "Worth adding next" });
   await expect
-    .element(slots.getByRole("link", { name: /^CGPA/ }))
-    .toHaveAttribute("href", "/new?kind=Education");
-  await expect.element(slots.getByRole("link", { name: /^Passport/ })).toHaveAttribute("href", "/lock");
-  await expect.element(slots.getByRole("link", { name: /^Test score/ })).not.toBeInTheDocument();
+    .element(screen.getByRole("region", { name: "Notes" }).getByText(/^IELTS Academic/))
+    .toBeVisible();
+  await expect.element(offer()).not.toBeInTheDocument();
 });

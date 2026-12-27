@@ -1,5 +1,5 @@
 import NumberFlow from "@number-flow/react";
-import { ArrowLeft, Tray } from "@phosphor-icons/react";
+import { ArrowLeft } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 
 import { pressingOf, useWaits } from "../waits.ts";
@@ -7,7 +7,7 @@ import { pressingOf, useWaits } from "../waits.ts";
 const MOST = 99;
 
 /** The way to everything that waits, on every page, with how much of it can't go on without the person. */
-export function NeedsPlace({ here, icon = false }: { readonly here: boolean; readonly icon?: boolean }) {
+export function NeedsPlace({ here }: { readonly here: boolean }) {
   const pressing = pressingOf(useWaits());
   return (
     <Link
@@ -17,7 +17,6 @@ export function NeedsPlace({ here, icon = false }: { readonly here: boolean; rea
       aria-keyshortcuts="2"
       aria-label={pressing > 0 ? `Needs you: ${pressing} waiting` : undefined}
     >
-      {icon && <Tray size={23} weight={here ? "fill" : "regular"} aria-hidden />}
       Needs you
       {/* Files to sort and values to check can always wait, and a mark that never clears is one nobody sees. */}
       {pressing > 0 && (

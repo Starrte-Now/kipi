@@ -129,7 +129,7 @@ export function addressesIn(value: unknown): ReadonlyArray<Address> {
 }
 
 /** A value as a card has room for it: an address by where it goes. */
-export function factWords(name: string, value: Fields[string] | undefined, spec?: FieldSpec): string {
+function factWords(name: string, value: Fields[string] | undefined, spec?: FieldSpec): string {
   const one = addressIn(value);
   const all = one === undefined ? addressesIn(value) : [{ href: one }];
   return all.length > 0 ? all.map(({ href }) => siteName(href).name).join(", ") : wordsOf(name, value, spec);

@@ -36,7 +36,7 @@ export const someone = weighted([
   [2, waitOnce],
 ]);
 
-const PLACES = new Set(["/today", "/", "/files", "/diary"]);
+const PLACES = new Set(["/today", "/", "/files", "/diary", "/secrets"]);
 
 /** The place in the bar the last press was on, if it was on one. */
 const pressed = extract(({ lastAction, document }) => {
@@ -103,6 +103,14 @@ export const nothingLoadsForever = always(
 export const neverBlank = always(
   now(() => words.current === 0).implies(eventually(() => words.current > 0).within(2, "seconds")),
 );
+
+/** What a value that isn't there looks like when it's written out. */
+const nonsense = extract(
+  ({ document }) =>
+    /\b(?:undefined|NaN)\b|\[object \w+\]/.exec(document.querySelector("main")?.textContent ?? "")?.at(0) ??
+    null,
+);
+export const neverTalksNonsense = always(() => nonsense.current === null);
 
 /** Past the moment a window takes to lay itself out at a new size. */
 export const neverScrollsSideways = always(

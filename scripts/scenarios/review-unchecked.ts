@@ -24,8 +24,8 @@ export default {
           },
         });
         if (!made.ok) throw new Error(`create answered ${JSON.stringify(made)}`);
-        await page.goto(new URL("/#Profile", page.url()).href);
-        await page.getByRole("link", { name: TITLE }).waitFor();
+        await page.goto(new URL("/", page.url()).href);
+        await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: TITLE }).waitFor();
       },
     },
     {
@@ -49,12 +49,9 @@ export default {
       run: async (page) => {
         await page.getByRole("button", { name: /^It's right/ }).click();
         await page.getByText("Checked", { exact: true }).first().waitFor();
-        await page.goto(new URL("/#Profile", page.url()).href);
-        await page
-          .getByRole("listitem")
-          .filter({ has: page.getByRole("link", { name: TITLE }) })
-          .getByRole("img", { name: "Checked", exact: true })
-          .waitFor();
+        await page.goto(new URL("/", page.url()).href);
+        await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: TITLE }).click();
+        await page.getByRole("article").getByText("Checked", { exact: true }).waitFor();
       },
     },
   ],

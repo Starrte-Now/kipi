@@ -49,7 +49,7 @@ export function Welcome() {
       <div className="welcome-acts">
         <AddFile />
         <Link to="/new" className="add-file quiet">
-          Type one in
+          Write something down
         </Link>
       </div>
       <p className="muted">

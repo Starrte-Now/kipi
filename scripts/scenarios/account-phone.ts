@@ -16,8 +16,8 @@ export default {
           const boxes = await Promise.all(
             [
               ...(await bar.getByRole("link", { name: /Home|Needs you|Files/ }).all()),
-              bar.getByText("Add", { exact: true }),
-              bar.getByLabel("Find"),
+              bar.getByText("Find", { exact: true }),
+              bar.getByLabel("New note"),
             ].map((one) => one.boundingBox()),
           );
           return boxes.map((box) => box && [box.x, box.y, box.width, box.height].map(Math.round).join(" "));
@@ -37,13 +37,14 @@ export default {
       name: "Find on Account opens the site's, once",
       run: async (page) => {
         await page.goto(new URL("/account", page.url()).href);
-        await page.getByRole("navigation", { name: BAR }).getByLabel("Find").click();
-        const find = page.getByRole("combobox", { name: /find/i });
-        await find.waitFor();
+        await page.getByRole("navigation", { name: BAR }).getByText("Find", { exact: true }).click();
+        const asked = page.locator("#ask:focus");
+        await asked.waitFor();
         await page.waitForURL((url) => url.pathname === "/" && url.hash === "");
-        await page.reload();
+        await page.goto(new URL("/", page.url()).href);
         await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
-        if (await find.isVisible()) throw new Error("Find opened again");
+        await page.locator("#ask").waitFor();
+        if (await asked.count()) throw new Error("Find opened again");
       },
     },
   ],

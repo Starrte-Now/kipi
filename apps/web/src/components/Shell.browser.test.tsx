@@ -68,7 +68,7 @@ async function app() {
 it("lights the place that was pressed at once, and says its page is on its way", async () => {
   using shown = await app();
   const { router, place, container } = shown;
-  await vi.waitFor(() => expect(container.querySelector(".record-list")).not.toBeNull());
+  await vi.waitFor(() => expect(container.querySelector(".ledger")).not.toBeNull());
   // The page is slow to come, as its code is on a phone away from wifi.
   const code = Promise.withResolvers<void>();
   router.routesById["/diary"].options.loader = () => code.promise;
@@ -103,7 +103,7 @@ const places = (container: Element) =>
     .filter(({ box }) => box.width > 0)
     .map(
       ({ at, box }) =>
-        `${at.getAttribute("href") ?? at.getAttribute("aria-label")} ${[box.x, box.y, box.width, box.height].map(Math.round).join(" ")}`,
+        `${at.textContent || at.getAttribute("aria-label")} ${[box.x, box.y, box.width, box.height].map(Math.round).join(" ")}`,
     )
     // The account comes with the app. Its room is kept for it.
     .filter((place) => !place.startsWith("Account"));

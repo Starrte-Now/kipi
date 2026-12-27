@@ -6,7 +6,7 @@ import { Background } from "./Background.tsx";
 import { HotkeysHelp } from "./Hotkeys.tsx";
 
 /** Pages with a place of their own, reached from Settings and leading back to it. */
-export const IN_SETTINGS = /^\/(?:secrets|emails|backup|deleted|delete-account)\/?$/;
+export const IN_SETTINGS = /^\/(?:emails|backup|deleted|delete-account)\/?$/;
 
 const GUIDE = "https://github.com/Starrte-Now/kipi/tree/main/docs/user#readme";
 

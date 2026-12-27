@@ -29,9 +29,9 @@ function trigger(control: HTMLElement | undefined): boolean {
 /** The next line of a list, or the one before. From nowhere it starts at the first one in sight. */
 function step(by: 1 | -1): boolean {
   const rows = inMain("[data-line]").filter(seen);
-  // With a note open beside the list, the list goes on from that note's line and opens each one it comes to.
-  const beside = inMain("[data-beside]").length > 0;
-  const from = beside ? rows.find((row) => row.hasAttribute("aria-current")) : document.activeElement;
+  // An open note has no list. The keys go on through the one it was opened from.
+  if (rows.length === 0) return trigger(inMain(`[data-step="${by === 1 ? "older" : "newer"}"]`).find(seen));
+  const from = document.activeElement;
   const at = from?.closest(".main") ? from : null;
   const top = document.querySelector(".bar")?.getBoundingClientRect().bottom ?? 0;
   const next = at
@@ -42,12 +42,9 @@ function step(by: 1 | -1): boolean {
           return where & Node.DOCUMENT_POSITION_PRECEDING && !(where & Node.DOCUMENT_POSITION_CONTAINS);
         })
     : rows.find((row) => row.getBoundingClientRect().top >= top);
-  if (!next) return rows.length > 0;
+  if (!next) return true;
   next.focus({ preventScroll: true });
   next.scrollIntoView({ block: "nearest" });
-  if (beside) {
-    next.click();
-  }
   return true;
 }
 
@@ -59,7 +56,7 @@ function turn(by: 1 | -1): boolean {
   return next !== undefined;
 }
 
-/** Add is in the bar, for the pages with no way to add of their own. */
+/** A new note is in the bar, for the pages with no way to add of their own. */
 const barAdd = () => document.querySelector<HTMLElement>('.bar [data-key="a"]') ?? undefined;
 const place = (n: number) => trigger([...document.querySelectorAll<HTMLElement>(".bar nav a")][n - 1]);
 
@@ -83,11 +80,11 @@ export function useHotkeys(open: { find: () => void; folders: () => void; help: 
         // What opened last closes first: a note beside the page, before the page.
         return trigger(inMain("[data-back]").filter(seen).at(-1));
       default:
-        return /^[1-4]$/.test(key)
+        return /^[1-5]$/.test(key)
           ? place(Number(key))
           : /^[aexy]$/.test(key)
             ? trigger(controlFor(key) ?? (key === "a" ? barAdd() : undefined))
-            : false;
+            : key === "n" && trigger(barAdd());
     }
   };
   const press = useEffectEvent((event: KeyboardEvent) => {

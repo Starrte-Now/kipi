@@ -1,10 +1,10 @@
 import { CaretDown, CaretLeft, CaretRight } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { calm } from "../motion.ts";
 import { dayIn, paged } from "../years.ts";
 import type { Moment, Years } from "../years.ts";
-import { NoteLink } from "./Beside.tsx";
 import { useDrawing } from "./Timeline.tsx";
 
 /** A track, and the air before the next. */
@@ -17,9 +17,8 @@ let leftAt: number | undefined;
 let leftNamed = false;
 
 const linkTo = (moment: Moment) => ({
-  noteId: moment.noteId,
-  beside: false,
-  open: undefined,
+  to: "/n/$noteId" as const,
+  params: { noteId: moment.noteId },
   "data-going": moment.going || undefined,
   "data-loose": moment.loose || undefined,
   "data-untitled": moment.untitled || undefined,
@@ -99,14 +98,14 @@ export function YearPages({ years }: { readonly years: Years }) {
                     {here.map((moment, index) => (
                       <Fragment key={moment.noteId}>
                         {index > 0 && " · "}
-                        <NoteLink
+                        <Link
                           {...linkTo(moment)}
                           aria-label={[moment.name, row.label, moment.when].join(", ")}
                         >
                           {moment.untitled && <i className="dot" aria-hidden />}
                           {/* A place that is its own name, such as a course, isn't said twice. */}
                           {moment.name === row.label ? moment.when : moment.name}
-                        </NoteLink>
+                        </Link>
                       </Fragment>
                     ))}
                   </p>
@@ -142,7 +141,7 @@ export function YearPages({ years }: { readonly years: Years }) {
             {width > 0 &&
               dots.map((thing) =>
                 thing.as === "pile" ? undefined : (
-                  <NoteLink
+                  <Link
                     key={thing.moment.noteId}
                     {...linkTo(thing.moment)}
                     className="moment"
@@ -175,11 +174,11 @@ export function YearPages({ years }: { readonly years: Years }) {
         <ul className="year-list">
           {listed.map(({ moment, each }) => (
             <li key={moment.noteId}>
-              <NoteLink {...linkTo(moment)}>
+              <Link {...linkTo(moment)}>
                 <time>{dayIn(moment)}</time>
                 <span>{moment.name}</span>
                 {most && each !== most[1] && <small>{each}</small>}
-              </NoteLink>
+              </Link>
             </li>
           ))}
         </ul>

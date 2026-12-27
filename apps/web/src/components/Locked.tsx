@@ -2,16 +2,15 @@ import type { Fields, LockedDetails, LockedScan } from "@kipi/core";
 import { str } from "@kipi/core";
 import type { SyncClient } from "@kipi/sync";
 import { ImageViewer } from "@kipi/render";
-import { ArrowLeft } from "@phosphor-icons/react";
-import { Link } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { letOpen, openItem } from "../lock.ts";
 import type { Opened, Problem } from "../lock.ts";
-import { groupLabel, plainly } from "../names.ts";
+import { plainly } from "../names.ts";
 import { toast } from "../toast.tsx";
+import { Back } from "./Back.tsx";
 import { DeleteNote } from "./DeleteNote.tsx";
 import { SyncState } from "./SyncState.tsx";
 
@@ -189,13 +188,11 @@ export function LockedNote({
   noteId,
   data,
   online,
-  onDeleted,
 }: {
   readonly client: SyncClient;
   readonly noteId: string;
   readonly data: Fields;
   readonly online: boolean;
-  readonly onDeleted?: () => void;
 }) {
   const { state, open, close } = useOpened(noteId);
   const title = str(data["title"]) ?? "ID";
@@ -203,14 +200,7 @@ export function LockedNote({
   return (
     <article className="note lock">
       <header className="pane-head">
-        {!onDeleted && (
-          <div>
-            <Link className="back" data-back to="/" hash="LockedDocument">
-              <ArrowLeft size={16} weight="bold" aria-hidden />
-              {groupLabel("LockedDocument")}
-            </Link>
-          </div>
-        )}
+        <Back />
         <h1>{title}</h1>
         <SyncState client={client} noteId={noteId} />
       </header>
@@ -246,13 +236,7 @@ export function LockedNote({
                       ? "Open it with your passkey"
                       : "Go online to open it"}
                 </button>
-                <DeleteNote
-                  client={client}
-                  noteId={noteId}
-                  title={title}
-                  online={online}
-                  {...(onDeleted && { onDeleted })}
-                />
+                <DeleteNote client={client} noteId={noteId} title={title} online={online} />
               </div>
               <LockProblem
                 problem={state.at === "closed" ? state.problem : undefined}

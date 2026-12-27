@@ -1,8 +1,8 @@
 // The page's half of Kipi's lock (packages/core/src/lock.ts): asks a passkey for its key, seals before anything is sent
 // and opens what comes back. A passkey's answer goes nowhere from here, not even to be checked: that it opens the lock
 // is the check. What is opened is handed to whoever asked, who lets go of it (components/Locked.tsx).
-import { Box, Lock, LOCK_SALT, Refusal, WrappingKey } from "@kipi/core";
-import type { LockedItem, LockedKind, SealedItem, WrappedLock } from "@kipi/core";
+import { Box, Lock, LOCK_SALT, Refusal, ulid, WrappingKey } from "@kipi/core";
+import type { LockedDetails, LockedItem, LockedKind, SealedItem, WrappedLock } from "@kipi/core";
 
 import { ask, errorOf, jsonPost } from "./ask.ts";
 import type { Asked } from "./decode.ts";
@@ -140,20 +140,37 @@ async function makeLock(
 
 const NOT_SAVED = "nothing was saved or sent";
 
-/**
- * Locks a passport or an ID on this device, then sends the boxes. `noteId` is made once for each one typed, so sending
- * it again after a lost answer keeps it once.
- */
-export async function lockItem(
-  { noteId, kind, item }: { readonly noteId: string; readonly kind: LockedKind; readonly item: LockedItem },
-  openers = false,
-): Promise<Problem | undefined> {
+/** What is in the form, and the file picked for it. */
+export interface Typed {
+  readonly kind: LockedKind;
+  readonly details: LockedDetails;
+  readonly file: File | undefined;
+}
+
+const same = (a: Typed, b: Typed) =>
+  a.kind === b.kind && a.file === b.file && JSON.stringify(a.details) === JSON.stringify(b.details);
+
+/** One that was sealed, and the very request that keeps it. */
+interface Sealed {
+  readonly typed: Typed;
+  readonly noteId: string;
+  readonly request: RequestInit;
+}
+
+/** Locks what is typed on this device, under an id of its own. Nothing is sent yet. */
+async function seal(typed: Typed, openers: boolean): Promise<Sealed | { readonly stopped: Problem }> {
+  const { kind, details: written, file } = typed;
+  const item: LockedItem = {
+    details: written,
+    scan: file ? { name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()) } : null,
+  };
   const state = await held(`You're offline, so ${NOT_SAVED}.`);
-  if ("kind" in state) return state;
+  if ("kind" in state) return { stopped: state };
   const made = state.wraps.length === 0 ? await makeLock(state, NOT_SAVED) : undefined;
-  if (made && "kind" in made) return made;
+  if (made && "kind" in made) return { stopped: made };
   const lock = made?.lock ?? (await openLock(state, openers, NOT_SAVED));
-  if (!(lock instanceof Lock)) return lock;
+  if (!(lock instanceof Lock)) return { stopped: lock };
+  const noteId = ulid();
   let sealed: SealedItem;
   try {
     sealed = await lock.seal(noteId, item);
@@ -162,16 +179,65 @@ export async function lockItem(
   }
   const { lockId, details, scan } = sealed;
   const wrap = made ? { ...made.wrap, box: made.wrap.box.text } : null;
-  const expires = item.details.expires || null;
-  const kept = await ask("/api/lock/items", {
+  const expires = written.expires || null;
+  const request = {
     method: "POST",
     headers: {
       "content-type": "application/octet-stream",
       "x-lock-item": JSON.stringify({ noteId, kind, expires, lockId, details: details.text, wrap }),
     },
     body: scan?.bytes ?? null,
-  });
-  return kept.kind === "ok" ? undefined : refused(kept, "The connection was lost. Try again.");
+  };
+  return { typed, noteId, request };
+}
+
+/**
+ * Locks one passport or ID and keeps it once, however many presses that takes. The record never writes over what it
+ * has, so once an answer was lost, only the very same boxes go again under the same id. Anything typed since goes under
+ * a new one, and what may have been kept before it is deleted after.
+ */
+export class Locking {
+  /** The last one sent, for as long as it isn't known to be all there is. Its request holds only boxes. */
+  #sent: Sealed | undefined;
+  /** Every id the record may hold. */
+  readonly #maybe = new Set<string>();
+
+  /** `openers` asks only for a passkey that opens the lock. `remove` deletes a note, and says whether it's gone. */
+  async lock(
+    typed: Typed,
+    remove: (noteId: string) => Promise<boolean>,
+    openers = false,
+  ): Promise<{ readonly noteId: string } | { readonly stopped: Problem }> {
+    const now = this.#sent && same(this.#sent.typed, typed) ? this.#sent : await seal(typed, openers);
+    if ("stopped" in now) return now;
+    const { noteId, request } = now;
+    const kept = await ask("/api/lock/items", request);
+    if (kept.kind === "refused" && kept.status < 500) {
+      this.#sent = undefined;
+      return { stopped: refused(kept, "") };
+    }
+    this.#sent = now;
+    this.#maybe.add(noteId);
+    if (kept.kind !== "ok") return { stopped: refused(kept, "The connection was lost. Try again.") };
+    for (const before of this.#maybe) {
+      if (before === noteId) continue;
+      if (!(await takeBack(before, remove)))
+        return {
+          stopped: failed(
+            "This is locked, but the one sent before it is still there. Press the button again.",
+          ),
+        };
+      this.#maybe.delete(before);
+    }
+    return { noteId };
+  }
+}
+
+/** Deletes one that was sent, if the record has it. Says whether it's sure to be gone. */
+async function takeBack(noteId: string, remove: (noteId: string) => Promise<boolean>): Promise<boolean> {
+  const there = await ask(`/api/lock/items/${noteId}`, undefined, decode(ItemSpec));
+  if (there.kind === "ok") return remove(noteId);
+  return there.kind === "refused" && there.status === 404;
 }
 
 export interface Opened {

@@ -1,16 +1,16 @@
-import { isDay, ulid } from "@kipi/core";
-import type { LockedDetails, LockedKind, LockedScan } from "@kipi/core";
+import { isDay } from "@kipi/core";
+import type { LockedDetails, LockedKind } from "@kipi/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import type { SubmitEvent } from "react";
 
 import { adding, MAX_BYTES } from "../adding.ts";
 import { addFileTo } from "../companies.ts";
-import { lockItem } from "../lock.ts";
+import { Locking } from "../lock.ts";
 import type { Problem } from "../lock.ts";
 import { plainly } from "../names.ts";
 import { forgetOffered, settle, useOffered } from "../offered.ts";
-import { arrival, reachable, refresh, useRecord } from "../record.ts";
+import { arrival, deleteNew, reachable, refresh, useRecord } from "../record.ts";
 import { toast } from "../toast.tsx";
 import { useUpload } from "./AddFile.tsx";
 import { Art } from "./Art.tsx";
@@ -88,7 +88,7 @@ function LockForm({
   readonly onLocked: (locked: Locked) => void;
 }) {
   const id = useId();
-  const [noteId] = useState(() => ulid());
+  const [locking] = useState(() => new Locking());
   const [busy, setBusy] = useState<"locking" | "adding">();
   const [wrong, setWrong] = useState<Wrong>();
   const [problem, setProblem] = useState<Problem>();
@@ -98,7 +98,8 @@ function LockForm({
   const upload = useUpload();
   const router = useRouter();
   const navigate = useNavigate();
-  const online = reachable(useRecord().status);
+  const { client, status } = useRecord();
+  const online = reachable(status);
   const labelOf = ({ name, label }: Asked) =>
     name !== "number" ? label : kind === "passport" ? "Passport number" : "ID number";
   const lock = async (form: HTMLFormElement, openers = false) => {
@@ -121,19 +122,21 @@ function LockForm({
     setProblem(undefined);
     if (found) return form.querySelector<HTMLElement>(`[name="${found.name}"]`)?.focus();
     setBusy("locking");
+    let locked: Awaited<ReturnType<Locking["lock"]>>;
     try {
-      const scan: LockedScan | null = file
-        ? { name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }
-        : null;
-      const stopped = await lockItem({ noteId, kind, item: { details, scan } }, openers);
-      if (stopped) return setProblem(stopped);
+      locked = await locking.lock(
+        { kind, details, file },
+        async (before) => client !== undefined && deleteNew(client, before),
+        openers,
+      );
     } catch {
       return setProblem({ kind: "failed", why: "That didn't work, so nothing was saved. Try again." });
     } finally {
       setBusy(undefined);
     }
+    if ("stopped" in locked) return setProblem(locked.stopped);
     settle();
-    onLocked({ noteId, kind, expires: details.expires });
+    onLocked({ noteId: locked.noteId, kind, expires: details.expires });
   };
   const notOne = async () => {
     if (!file) return;

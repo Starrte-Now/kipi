@@ -138,6 +138,8 @@ export const lockCases: Record<string, Case> = {
     ok("error" in addWrap(sql, { ...laptop, lockId: other }, human));
     equal(getNote(sql, NID.noteId), undefined);
     same(lockWraps(sql), [phone]);
+    same(keepLocked(sql, { ...PASSPORT, details: `${BOX}-other` }, human), { noteId: ID });
+    equal(lockedItem(sql, ID)?.details, PASSPORT.details, "one sent again never writes over the first");
     // Nor does a copy sent again under a passkey's name take the place of the one that opens it.
     ok("added" in addWrap(sql, { ...phone, box: `${BOX}-other` }, human));
     same(lockWraps(sql), [phone]);

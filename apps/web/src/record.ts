@@ -598,6 +598,33 @@ export function afterNoteChange(sync: SyncClient, id: string, kind: "delete" | "
   });
 }
 
+/** Deletes a note the server just made, as its own page would, and says whether it's gone. */
+export function deleteNew(sync: SyncClient, noteId: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const { remote, pending, blocked } = sync.state;
+    let asked = pending.some((p) => p.noteId === noteId && p.change.kind === "delete");
+    const done = (gone: boolean) => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(gone);
+    };
+    const look = () => {
+      const note = remote.get(noteId);
+      if (asked && !note) return done(true);
+      if (asked && blocked.has(noteId)) {
+        sync.dismiss(noteId);
+        return done(false);
+      }
+      if (asked || !note) return;
+      asked = true;
+      sync.delete(noteId, note.rev);
+    };
+    const timer = setTimeout(() => done(false), ARRIVES_MS);
+    const unsubscribe = sync.subscribe(look);
+    look();
+  });
+}
+
 export async function loadDeleted(signal: AbortSignal): Promise<ReadonlyArray<DeletedNote>> {
   const response = await api("/api/deleted", { signal });
   const answer = await decodeResponse(response, deletedListOf);

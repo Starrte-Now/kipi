@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../test/render.tsx";
-import { tab } from "../../test/tab.ts";
+import { tab, tabTo } from "../../test/tab.ts";
 import { adding } from "../adding.ts";
 import { forgetOffered } from "../offered.ts";
 import { api, useRecord } from "../record.ts";
@@ -30,6 +30,15 @@ const TYPED = {
   Expires: "2031-05-04",
 };
 
+const RECORD = {
+  status: "live",
+  manifest: null,
+  files: [],
+  filesLoaded: true,
+  schemaLoaded: true,
+  proposals: [],
+} as const;
+
 const ACME = {
   id: "acme",
   name: "Acme Robotics",
@@ -39,11 +48,55 @@ const ACME = {
 };
 const COMPANY_FILES = "/api/companies/acme/record/files";
 
-/** The record's side, which keeps what it's sent as it came. */
+const refuse = (error: string, status = 400) => Response.json({ error }, { status });
+
+type Lost = "before it's kept" | "after it's kept";
+
+/**
+ * The record's side, which keeps what it's sent as it came. One sent again under an id it has is answered as kept, and
+ * nothing of it is: a stolen session could destroy a passport otherwise.
+ */
 function server() {
-  const wraps: Array<object> = [];
+  const wraps: Array<{ lockId: string }> = [];
   const items = new Map<string, { lockId: string; details: string; scan: Uint8Array }>();
+  const deleted = new Set<string>();
   const sent: Array<{ path: string; body: string }> = [];
+  const losing: Array<Lost> = [];
+  let deletes = true;
+  let seq = 10;
+  const { client } = tabTo((message) => {
+    if (message.type !== "mutate" || message.change.kind !== "delete") return;
+    const { clientId, clientSeq, changeId, noteId } = message;
+    const result = { type: "result", clientId, clientSeq, changeId } as const;
+    // As it comes over a socket: after whoever asked has gone on.
+    queueMicrotask(() => {
+      if (!deletes) return client.receive({ ...result, ok: false, error: "Not now." });
+      items.delete(noteId);
+      deleted.add(noteId);
+      client.receive({ ...result, ok: true, rev: 2 });
+      client.receive({ type: "changes", from: seq, to: ++seq, items: [{ noteId, seq, deleted: true }] });
+    });
+  });
+  vi.mocked(useRecord).mockReturnValue({ ...RECORD, client });
+
+  const keep = (header: string, body: unknown) => {
+    const { noteId, wrap, lockId, details } = JSON.parse(header);
+    if (items.has(noteId)) return Response.json({ noteId });
+    if (deleted.has(noteId)) return refuse("Reload Kipi, then add this again.");
+    if ((wraps[0] ?? wrap)?.lockId !== lockId)
+      return refuse("Your lock changed on another device. Try again.");
+    if (wraps.length === 0) wraps.push(wrap);
+    items.set(noteId, { lockId, details, scan: body instanceof Uint8Array ? body : new Uint8Array() });
+    const raw = `---\nid: ${noteId}\ntype: LockedDocument\ntitle: Passport\n---\n`;
+    const note = { noteId, deleted: false, rev: 1, path: `identity/${noteId}.md`, raw } as const;
+    client.receive({
+      type: "changes",
+      from: seq,
+      to: ++seq,
+      items: [{ ...note, seq, class: "sensitive" }],
+    });
+    return Response.json({ noteId });
+  };
   vi.mocked(api).mockImplementation(async (path, init) => {
     const headers = new Headers(init?.headers);
     if (init?.method === "POST") {
@@ -58,21 +111,26 @@ function server() {
     if (path === COMPANY_FILES && init?.method === "POST")
       return Response.json({ file: { sha256: "a".repeat(64) } });
     if (path === "/api/lock/items") {
-      const { noteId, wrap, lockId, details } = JSON.parse(headers.get("x-lock-item") ?? "");
-      if (wrap) wraps.push(wrap);
-      items.set(noteId, {
-        lockId,
-        details,
-        scan: init?.body instanceof Uint8Array ? init.body : new Uint8Array(),
-      });
-      return Response.json({ noteId });
+      const lost = losing.shift();
+      if (lost === "before it's kept") throw new TypeError("Failed to fetch");
+      const answer = keep(headers.get("x-lock-item") ?? "", init?.body);
+      if (lost === "after it's kept") throw new TypeError("Failed to fetch");
+      return answer;
     }
     const item = items.get(path.split("/")[4] ?? "");
-    if (!item) return Response.json({ error: "Not found" }, { status: 404 });
+    if (!item) return refuse("There's nothing locked here.", 404);
     if (path.endsWith("/scan")) return new Response(new Uint8Array(item.scan));
     return Response.json({ lockId: item.lockId, details: item.details, scan: item.scan.length > 0 });
   });
-  return { sent, noteId: () => [...items.keys()][0] ?? "" };
+  return {
+    sent,
+    kept: () => [...items.keys()],
+    noteId: () => [...items.keys()][0] ?? "",
+    /** The next one sent has its answer lost on the way. */
+    lose: (how: Lost) => void losing.push(how),
+    /** Whether the record takes a deletion now. */
+    takesDeletes: (now: boolean) => void (deletes = now),
+  };
 }
 
 /** A passkey that answers each check, with the lock's secret where the device can make one. */
@@ -89,15 +147,7 @@ function passkey(prf: boolean) {
 }
 
 beforeEach(() => {
-  vi.mocked(useRecord).mockReturnValue({
-    client: tab().client,
-    status: "live",
-    manifest: null,
-    files: [],
-    filesLoaded: true,
-    schemaLoaded: true,
-    proposals: [],
-  });
+  vi.mocked(useRecord).mockReturnValue({ ...RECORD, client: tab().client });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -266,4 +316,105 @@ it("adds any other file to a company at once", async () => {
   await using screen = await render(<CompanyHome companyId="acme" />);
   await userEvent.upload(screen.getByLabelText("Add a file"), new File(["terms"], "contract.pdf"));
   await vi.waitFor(() => expect(sent.map(({ path }) => path)).toEqual([COMPANY_FILES]));
+});
+
+const lockButton = (screen: Screen) => screen.getByRole("button", { name: "Lock it with your passkey" });
+const done = (screen: Screen) => screen.getByRole("heading", { name: "Locked." });
+
+/** Opens the one passport the record has left, and gives back what the page shows. */
+async function openTheOne(kept: ReadonlyArray<string>) {
+  expect(kept).toHaveLength(1);
+  await using screen = await render(page(kept[0] ?? ""));
+  await screen.getByRole("button", { name: "Open it with your passkey" }).click();
+  await expect.element(screen.getByRole("button", { name: "Close it" })).toBeVisible();
+  return screen.container.textContent;
+}
+
+describe("when the answer to a passport that was sent is lost", () => {
+  const RIGHT = "XK7654321";
+
+  it.each(["before it's kept", "after it's kept"] as const)(
+    "%s, a number corrected since is the only one the record ends with",
+    async (how) => {
+      const { kept, lose } = server();
+      passkey(true);
+      lose(how);
+      {
+        await using screen = await render(<AddLocked kind="passport" />);
+        await lock(screen);
+        await expect
+          .element(screen.getByRole("alert"))
+          .toHaveTextContent("The connection was lost. Try again.");
+        await screen.getByLabelText("Passport number").fill(RIGHT);
+        await lockButton(screen).click();
+        await expect.element(done(screen)).toBeVisible();
+      }
+      const shown = await openTheOne(kept());
+      expect(shown).toContain(RIGHT);
+      expect(shown).not.toContain(NUMBER);
+    },
+  );
+
+  it.each(["before it's kept", "after it's kept"] as const)(
+    "%s, the same one is sent again as it was, with no new check",
+    async (how) => {
+      const { sent, kept, lose } = server();
+      const asked = passkey(true);
+      lose(how);
+      {
+        await using screen = await render(<AddLocked kind="passport" />);
+        await lock(screen);
+        await expect.element(screen.getByRole("alert")).toBeVisible();
+        await lockButton(screen).click();
+        await expect.element(done(screen)).toBeVisible();
+      }
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]);
+      expect(await openTheOne(kept())).toContain(NUMBER);
+    },
+  );
+
+  it("and it was corrected twice, only the last is left", async () => {
+    const { kept, lose } = server();
+    passkey(true);
+    lose("after it's kept");
+    lose("after it's kept");
+    {
+      await using screen = await render(<AddLocked kind="passport" />);
+      await lock(screen);
+      for (const number of ["XK0000000", RIGHT]) {
+        await expect.element(screen.getByRole("alert")).toBeVisible();
+        await screen.getByLabelText("Passport number").fill(number);
+        await lockButton(screen).click();
+      }
+      await expect.element(done(screen)).toBeVisible();
+    }
+    expect(await openTheOne(kept())).toContain(RIGHT);
+  });
+
+  it("and the one before can't be deleted yet, it isn't called done until it is", async () => {
+    const { kept, lose, takesDeletes } = server();
+    passkey(true);
+    lose("after it's kept");
+    takesDeletes(false);
+    {
+      await using screen = await render(<AddLocked kind="passport" />);
+      await lock(screen);
+      await expect.element(screen.getByRole("alert")).toBeVisible();
+      await screen.getByLabelText("Passport number").fill(RIGHT);
+      await lockButton(screen).click();
+      await expect
+        .element(screen.getByRole("alert"))
+        .toHaveTextContent(
+          "This is locked, but the one sent before it is still there. Press the button again.",
+        );
+      expect(done(screen).elements()).toEqual([]);
+      expect(kept()).toHaveLength(2);
+      takesDeletes(true);
+      await lockButton(screen).click();
+      await expect.element(done(screen)).toBeVisible();
+    }
+    expect(await openTheOne(kept())).toContain(RIGHT);
+  });
 });

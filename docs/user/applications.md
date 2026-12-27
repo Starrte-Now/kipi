@@ -4,7 +4,7 @@ Track each university, scholarship or job you apply to, check its requirements a
 
 ## Track an application
 
-Each application is a note in `applications/` with its kind (university, scholarship or job), deadline, portal and status. The status moves through researching, preparing, submitted, interview and decision. Ask your Claude to set one up from the program's page, or add the note in your [local copy](./local-copy.md).
+Each application is a note in `applications/` with its kind (university, scholarship or job), deadline, portal and status. The status moves through researching, preparing, submitted, interview and decision. For a program Kipi has prepared, press **Start** on the first page, or **See what I have** on the program's own page. For any other, ask your Claude to set one up from the program's page.
 
 List what the application needs under `requirements`. Each requirement says in words what it needs, and a check that Kipi runs against your record:
 
@@ -63,7 +63,7 @@ Each item is a draft, rendered to PDF, or a document with a stored file. Kipi le
 - A name that is missing or used twice.
 - Files too large to fit in one zip with the rest.
 
-> Note: The site has no packet button yet. To download the zip, open the application's note, then change `/n/<id>` in the address to `/api/applications/<id>/packet`.
+The application's page has **Get your files** once its `packet` lists any.
 
 ## Letters, status only
 

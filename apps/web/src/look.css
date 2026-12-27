@@ -466,6 +466,10 @@ select:focus {
   max-width: var(--wide);
   margin-inline: auto;
 }
+/* A card flies off over the edge of the window, and must not make the page wider as it goes. */
+.main:has(> .review) {
+  overflow-x: clip;
+}
 .card,
 .card[data-mark="wrong"],
 .card[data-mark="conflict"] {
@@ -1478,8 +1482,8 @@ button.note-more:not(.switch, .primary, .image):is(:hover, [data-popup-open], [a
     position: sticky;
     bottom: var(--tabs-h);
     z-index: 5;
-    margin: 18px -24px 0;
-    padding: 10px 24px;
+    margin: 18px calc(-1 * var(--gutter)) 0;
+    padding: 10px var(--gutter);
     background: linear-gradient(transparent, var(--bg) 14px);
   }
   .keys .primary {
@@ -3109,6 +3113,7 @@ input.figure-input {
 /* A date reads the way it's said until someone goes to change it. */
 .date {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .date > * {
   grid-area: 1 / 1;
@@ -3311,7 +3316,8 @@ button.title-edit:active:not(:disabled) {
   cursor: pointer;
 }
 .body > .editor {
-  margin: 0 -18px;
+  --inset: min(18px, var(--gutter));
+  margin: 0 calc(-1 * var(--inset));
   background: var(--bg-raised);
 }
 .editor .cm-editor {
@@ -3327,7 +3333,7 @@ button.title-edit:active:not(:disabled) {
   max-width: 38em;
 }
 .editor .cm-line {
-  padding: 0 18px;
+  padding: 0 var(--inset, 18px);
 }
 .editor .cm-activeLine {
   background: none;

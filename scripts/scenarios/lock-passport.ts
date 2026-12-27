@@ -113,6 +113,8 @@ async function type(page: Page) {
 
 const lockIt = (page: Page) => page.getByRole("button", { name: "Lock it with your passkey" });
 const openIt = (page: Page) => page.getByRole("button", { name: "Open it with your passkey" });
+/** What a toast says, on the screen. For a moment the page also has it out of sight, for screen readers. */
+const said = (page: Page, text: string) => page.locator(".toast").getByText(text);
 const number = (page: Page) => page.getByText(TYPED["Passport number"], { exact: true });
 
 /** As if they went to another tab, and back. */
@@ -259,7 +261,7 @@ export default {
         await number(page).waitFor();
         await atHand(key);
         await page.getByRole("button", { name: "Let another passkey open it" }).click();
-        await page.getByText("That passkey opens it now too").waitFor();
+        await said(page, "That passkey opens it now too").waitFor();
         await page.getByRole("button", { name: "Close it" }).click();
         await openIt(page).click();
         await number(page).waitFor();
@@ -312,7 +314,7 @@ export default {
         await page.goto(passport);
         await page.getByRole("button", { name: "Delete" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-        await page.getByText("Deleted Passport").first().waitFor();
+        await said(page, "Deleted Passport").waitFor();
         const gone = await page.request.get(
           new URL(`/api/lock/items/${passport.split("/").at(-1)}`, page.url()).href,
         );

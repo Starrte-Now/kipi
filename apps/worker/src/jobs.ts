@@ -200,7 +200,8 @@ async function readPdf(
   const jpegs = pdfJpegs(file.bytes);
   if (!ai) return { text: undefined, pages: undefined, pageImages: jpegs.length > 0 };
   const result = await ai.toMarkdown(
-    { name: `${file.sha256.slice(0, 16)}.pdf`, blob: new Blob([file.bytes], { type: "application/pdf" }) },
+    // Its name comes back in the text the checks read, so it says nothing: part of a fingerprint can pass for an IBAN.
+    { name: "file.pdf", blob: new Blob([file.bytes], { type: "application/pdf" }) },
     // Metadata (title, keywords) comes before `## Contents`: the checks read it, search never holds it.
     { conversionOptions: { pdf: { metadata: true } } },
   );

@@ -26,7 +26,8 @@ export interface Outcome {
 }
 
 async function runScenario(
-  browser: Browser,
+  shared: Browser,
+  launch: () => Promise<Browser>,
   stage: string,
   name: ScenarioName,
   evidence: string | undefined,
@@ -35,6 +36,7 @@ async function runScenario(
   const suffix = `-${Date.now().toString(36)}`;
   const tag = name.slice(0, TAG_MAX - suffix.length - 2) + suffix;
   const { origin, url, token } = await signInLink(stage, { as: tag, next: scenario.next });
+  const browser = scenario.ownBrowser ? await launch() : shared;
   const contexts: Array<BrowserContext> = [];
   const pageFor = async (as: string) => {
     const context = await browser.newContext();
@@ -111,6 +113,7 @@ async function runScenario(
     return { name, failure, ...(inSteps && { step: current }) };
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
+    if (browser !== shared) await browser.close();
   }
 }
 
@@ -119,10 +122,11 @@ export async function runScenarios(
   names: ReadonlyArray<ScenarioName>,
   opts: { readonly headed?: boolean | undefined; readonly evidence?: string | undefined } = {},
 ): Promise<Array<Outcome>> {
-  const browser = await chromium.launch({ headless: !opts.headed });
+  const launch = () => chromium.launch({ headless: !opts.headed });
+  const browser = await launch();
   try {
     const all = names.length > 0 ? names : Object.keys(SCENARIOS).filter(isScenario);
-    return await Promise.all(all.map((name) => runScenario(browser, stage, name, opts.evidence)));
+    return await Promise.all(all.map((name) => runScenario(browser, launch, stage, name, opts.evidence)));
   } finally {
     await browser.close();
   }

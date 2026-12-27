@@ -4,6 +4,7 @@ import type { Scenario } from "./scenario.ts";
 export default {
   next: "/",
   agent: { level: "write", hold: "0" },
+  ownBrowser: true,
   steps: [
     {
       name: "agent setup is in Settings, whatever was put off",

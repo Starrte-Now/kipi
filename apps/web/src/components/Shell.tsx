@@ -1,3 +1,5 @@
+import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 import { Link, useLocation, useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import type { AnyRoute } from "@tanstack/react-router";
 import { Toasts } from "../toast.tsx";
@@ -49,21 +51,23 @@ const placeOf = (pathname: string) =>
           : undefined;
 
 function Place({
-  place: { to, label },
+  place: { to, label, icon: Glyph },
   here,
 }: {
-  readonly place: (typeof PLACES)[number];
+  /** With its picture on a phone, and in words alone on top. */
+  readonly place: (typeof PLACES)[number] & { readonly icon?: Icon };
   readonly here: string | undefined;
 }) {
   const lit = here === to;
   return to === "/today" ? (
-    <NeedsPlace here={lit} />
+    <NeedsPlace here={lit} icon={Glyph !== undefined} />
   ) : (
     <Link
       to={to}
       aria-current={lit ? "page" : undefined}
       aria-keyshortcuts={String(PLACES.findIndex((place) => place.to === to) + 1)}
     >
+      {Glyph && <Glyph size={23} weight={lit ? "fill" : "regular"} aria-hidden />}
       {label}
     </Link>
   );
@@ -246,17 +250,24 @@ export function Shell({ children }: { readonly children: ReactNode }) {
           <OpenKeys value={() => setHelp(true)}>{children}</OpenKeys>
         </main>
         <nav className="tabs" aria-label="Main, at the bottom">
-          {PHONE_PLACES.map((place) => (
-            <Place key={place.to} place={place} here={here} />
-          ))}
-          <button type="button" onClick={find}>
-            Find
+          <div>
+            {PHONE_PLACES.map((place) =>
+              place !== "new" ? (
+                <Place key={place.to} place={place} here={here} />
+              ) : (
+                ownRecord && (
+                  <Link key="new" to="/new" className="write" aria-label="New note">
+                    <Plus size={23} weight="bold" aria-hidden />
+                    New
+                  </Link>
+                )
+              ),
+            )}
+          </div>
+          {/* Something to do, not a place to be, so it stands apart from them. */}
+          <button type="button" aria-label="Find" onClick={find}>
+            <MagnifyingGlass size={25} weight="bold" aria-hidden />
           </button>
-          {ownRecord && (
-            <Link to="/new" className="new-note" aria-label="New note">
-              New
-            </Link>
-          )}
         </nav>
         {ownRecord && <DropAnywhere />}
         <AddingDock shown={!/^\/files\/?$/.test(pathname)} />

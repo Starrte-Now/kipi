@@ -1,9 +1,17 @@
+import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
+
 import { PHONE_PLACES, PLACES } from "../places.ts";
 import { PageLoading } from "./Loading.tsx";
 import { Mark } from "./Mark.tsx";
 
-const Place = ({ place: { to, label } }: { readonly place: (typeof PLACES)[number] }) => (
+const Place = ({
+  place: { to, label, icon: Glyph },
+}: {
+  readonly place: (typeof PLACES)[number] & { readonly icon?: Icon };
+}) => (
   <a href={to} className={to === "/today" ? "needs-place" : undefined}>
+    {Glyph && <Glyph size={23} aria-hidden />}
     {label}
   </a>
 );
@@ -39,12 +47,20 @@ export function Frame() {
         <PageLoading />
       </main>
       <nav className="tabs" aria-label="Main, at the bottom">
-        {PHONE_PLACES.map((place) => (
-          <Place key={place.to} place={place} />
-        ))}
-        <a href="/#find">Find</a>
-        <a href="/new" className="new-note" aria-label="New note">
-          New
+        <div>
+          {PHONE_PLACES.map((place) =>
+            place !== "new" ? (
+              <Place key={place.to} place={place} />
+            ) : (
+              <a key="new" href="/new" className="write" aria-label="New note">
+                <Plus size={23} weight="bold" aria-hidden />
+                New
+              </a>
+            ),
+          )}
+        </div>
+        <a href="/#find" className="seek" aria-label="Find">
+          <MagnifyingGlass size={25} weight="bold" aria-hidden />
         </a>
       </nav>
     </div>

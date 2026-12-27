@@ -2,7 +2,7 @@ import { ulid } from "@kipi/core";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { Keeping } from "../keeping.ts";
+import { Keeping, sameWords } from "../keeping.ts";
 import { namesIn } from "../naming.ts";
 import { useAi } from "../offer.ts";
 import { reachable, useRecord } from "../record.ts";
@@ -46,15 +46,19 @@ function Blank({ id }: { readonly id: string }) {
   const online = reachable(status);
   const [start] = useState(() => unsaved ?? { title: "", text: "" });
   const [words, setWords] = useState(start);
-  const [said, setSaid] = useState<{ readonly kept: boolean; readonly problem?: string }>();
+  const [said, setSaid] = useState<{ readonly kept?: Keeping["words"]; readonly problem?: string }>();
   const [keeping] = useState(() => new Keeping(id, start, setSaid));
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const text = useRef<HTMLTextAreaElement>(null);
 
   const save = () => {
     clearTimeout(timer.current);
-    if (client && online) return keeping.keep(client);
+    if (client && online) return keeping.keep();
     return Promise.resolve(undefined);
+  };
+  const soon = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), PAUSE_MS);
   };
   const type = (next: Partial<typeof words>) => {
     const all = { ...words, ...next };
@@ -62,7 +66,7 @@ function Blank({ id }: { readonly id: string }) {
     keeping.write(all);
     clearTimeout(timer.current);
     // Its file is named after its first title, so a title still being typed waits until it's left.
-    if (all.text.trim() !== "" || said?.kept) timer.current = setTimeout(() => void save(), PAUSE_MS);
+    if (all.text.trim() !== "" || said?.kept) soon();
   };
   const leave = useEffectEvent(() => {
     void save().then(() => {
@@ -72,12 +76,17 @@ function Blank({ id }: { readonly id: string }) {
   useEffect(() => {
     unsaved = undefined;
     const go = () => leave();
+    const stay = (event: BeforeUnloadEvent) => {
+      if (keeping.atRisk) event.preventDefault();
+    };
     addEventListener("pagehide", go);
+    addEventListener("beforeunload", stay);
     return () => {
+      removeEventListener("beforeunload", stay);
       removeEventListener("pagehide", go);
       go();
     };
-  }, []);
+  }, [keeping]);
   const back = useEffectEvent(() => {
     if (keeping.waits) void save();
   });
@@ -101,7 +110,10 @@ function Blank({ id }: { readonly id: string }) {
               // oxlint-disable-next-line jsx-a11y/no-autofocus -- someone who asks for a new note is about to write it.
               autoFocus
               onChange={(event) => type({ title: event.currentTarget.value.replaceAll(/\s*\n\s*/g, " ") })}
-              onBlur={() => void save()}
+              // The text usually comes straight after, and goes with it.
+              onBlur={() => {
+                if (keeping.waits) soon();
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
                 event.preventDefault();
@@ -132,7 +144,7 @@ function Blank({ id }: { readonly id: string }) {
               ? empty
                 ? ""
                 : "You're offline. It saves once you're back, if you keep this page open."
-              : (said?.problem ?? (said?.kept ? "Saved." : ""))}
+              : (said?.problem ?? (sameWords(words, said?.kept) ? "Saved." : ""))}
           </span>
         </p>
         {empty && (

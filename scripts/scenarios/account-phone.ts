@@ -16,8 +16,8 @@ export default {
           const boxes = await Promise.all(
             [
               ...(await bar.getByRole("link", { name: /Home|Needs you|Files/ }).all()),
-              bar.getByText("Find", { exact: true }),
-              bar.getByLabel("New note"),
+              bar.getByText("New", { exact: true }),
+              bar.getByLabel("Find"),
             ].map((one) => one.boundingBox()),
           );
           return boxes.map((box) => box && [box.x, box.y, box.width, box.height].map(Math.round).join(" "));
@@ -37,7 +37,7 @@ export default {
       name: "Find on Account opens the site's, once",
       run: async (page) => {
         await page.goto(new URL("/account", page.url()).href);
-        await page.getByRole("navigation", { name: BAR }).getByText("Find", { exact: true }).click();
+        await page.getByRole("navigation", { name: BAR }).getByLabel("Find").click();
         const asked = page.locator("#ask:focus");
         await asked.waitFor();
         await page.waitForURL((url) => url.pathname === "/" && url.hash === "");

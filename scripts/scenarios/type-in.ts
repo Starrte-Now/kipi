@@ -18,7 +18,7 @@ export default {
           .getByRole("region", { name: "Notes" })
           .getByRole("link", { name: /visa office/ })
           .click();
-        await page.getByText("Ask about the slot in March.").first().waitFor();
+        await page.locator(".preview").getByText("Ask about the slot in March.").waitFor();
         await page.goto(`${origin}/new?kind=TestScore`);
       },
     },

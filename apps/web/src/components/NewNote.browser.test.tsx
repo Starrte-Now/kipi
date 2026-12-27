@@ -6,7 +6,7 @@ import "../look.css";
 import { render } from "../../test/render.tsx";
 import { tab } from "../../test/tab.ts";
 import { ask } from "../ask.ts";
-import { arrival, useRecord } from "../record.ts";
+import { arrival, saveOnline, useRecord } from "../record.ts";
 import { NewNote } from "./NewNote.tsx";
 
 vi.mock(import("../ask.ts"), async (original) => ({ ...(await original()), ask: vi.fn() }));
@@ -74,6 +74,35 @@ it("is ready to be written, and saves by itself once it says something", async (
     expect.objectContaining({ type: "Fact", fields: { title: "Call the visa office" } }),
   ]);
   expect(arrival).toHaveBeenCalledOnce();
+});
+
+/** Whether closing the page asks first. */
+const leaving = () => !dispatchEvent(new Event("beforeunload", { cancelable: true }));
+
+it("says it's saved only once the record has every word of it", async () => {
+  await using screen = await render(<NewNote />);
+  await screen.getByRole("textbox", { name: "Title" }).fill("Call the visa office");
+  const text = screen.getByRole("textbox", { name: "Text" });
+  await text.click();
+  // Left alone, the title is kept without waiting for more.
+  await expect.element(screen.getByText("Saved.")).toBeVisible();
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  vi.mocked(saveOnline).mockReturnValueOnce(promise);
+  await text.fill("Ask about the slot.");
+  expect(screen.container.textContent).not.toContain("Saved.");
+  // Closing the page sends it at once, in a request that outlives the page.
+  dispatchEvent(new Event("pagehide"));
+  await vi.waitFor(() => expect(saveOnline).toHaveBeenCalledOnce());
+  const edit = vi.mocked(saveOnline).mock.calls[0]?.[1];
+  expect(edit?.(PIANO.raw)).toMatch(/title: Call the visa office\n[^]*\nAsk about the slot\.\n$/);
+  expect(screen.container.textContent).not.toContain("Saved.");
+  expect(leaving()).toBe(false);
+  // More words can't go until these have, so closing the page now would lose them.
+  await text.fill("Ask about the slot in March.");
+  expect(leaving()).toBe(true);
+  resolve(undefined);
+  await expect.element(screen.getByText("Saved.")).toBeVisible();
+  expect(leaving()).toBe(false);
 });
 
 it("makes nothing of a page left blank", async () => {

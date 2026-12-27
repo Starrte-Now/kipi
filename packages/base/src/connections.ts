@@ -479,6 +479,24 @@ export function allowScope(
   return grant(sql, plan, signed.signature);
 }
 
+/** Opens every normal note to a connection, and the sensitive ones when asked, with one passkey for both. */
+export function openRecord(
+  sql: Sql,
+  connectionId: string,
+  sensitive: boolean,
+  signed?: { readonly challenge: string; readonly signature: Signature },
+): Signable {
+  const connection = getConnection(sql, connectionId);
+  if (!connection) return { error: "That connection is gone." };
+  const { rev, level, holdDays } = connection;
+  const plan: GrantPlan = { connectionId, rev, level, holdDays, sensitive, selection: null };
+  const challenge = grantHash(plan);
+  if (!signed) return { status: "needsApproval", challenge };
+  if (signed.challenge !== challenge)
+    return { error: "This connection changed since you signed. Sign again." };
+  return grant(sql, plan, signed.signature);
+}
+
 export function selectNotes(
   sql: Sql,
   connectionId: string,

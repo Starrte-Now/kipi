@@ -26,6 +26,7 @@ import {
   startCompany,
   takeSeat,
   activity,
+  openRecord,
   selectNotes,
   setLevel,
   onboardingActivity,
@@ -95,6 +96,7 @@ import {
   draftRendering,
   packetOf,
   connect,
+  connectionName,
   connectionOf,
   acceptAll,
   decide,
@@ -1339,6 +1341,37 @@ export class Base extends DurableObject<Env> {
     const before = getConnection(this.sql, connectionId)?.sensitive;
     const result = allowScope(this.sql, connectionId, scope, on, signed);
     if ("connection" in result && result.connection.sensitive !== before) {
+      this.#scheduleAndNotify();
+      this.resync(connectionId);
+    }
+    return result;
+  }
+
+  /** What a connection may see now, for the page where the person chooses. */
+  accessOf(connectionId: string) {
+    const connection = getConnection(this.sql, connectionId);
+    if (!connection) return undefined;
+    const { selection, sensitive, level, holdDays } = connection;
+    const chosen = selection && selection.notes.length + selection.folders.length + selection.types.length;
+    return {
+      name: connectionName(connection),
+      sees: chosen === undefined ? ("all" as const) : chosen === 0 ? ("nothing" as const) : ("some" as const),
+      sensitive,
+      level,
+      holdDays,
+    };
+  }
+
+  openRecord(
+    connectionId: string,
+    sensitive: boolean,
+    caller: Caller,
+    signed?: Signed,
+  ): Signable | Forbidden {
+    const refused = this.#notPerson(caller);
+    if (refused) return refused;
+    const result = openRecord(this.sql, connectionId, sensitive, signed);
+    if ("connection" in result) {
       this.#scheduleAndNotify();
       this.resync(connectionId);
     }

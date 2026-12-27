@@ -1,9 +1,26 @@
 import { setTimeout } from "node:timers/promises";
 
+import * as S from "effect/Schema";
+import type { Page } from "playwright";
+
 import type { Scenario } from "./scenario.ts";
 
 /** How long after the first press the second one comes, in ms. */
 const GAPS = [0, 10, 20, 40, 80];
+
+const NOTE = '.main a[href^="/n/"]';
+
+const Point = S.Struct({ x: S.Number, y: S.Number });
+
+/** The middle of the first one that can be seen, once there is one: Home draws its cards again as the record comes in. */
+async function middle(page: Page, selector: string) {
+  const found = await page.waitForFunction(`(() => {
+    const boxes = [...document.querySelectorAll(${JSON.stringify(selector)})].map((one) => one.getBoundingClientRect());
+    const box = boxes.find(({ width }) => width > 0);
+    return box && { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  })()`);
+  return S.decodeUnknownSync(Point)(await found.jsonValue());
+}
 
 /** The browser holds the page while a note's title sets out, and gives every press meanwhile to the page itself. */
 export default {
@@ -27,18 +44,14 @@ export default {
           await page.setViewportSize(size);
           for (const gap of GAPS) {
             await page.goto(new URL("/", page.url()).href);
-            const note = page.locator('.main a[href^="/n/"]').first();
-            const place = page.locator(`${bar} a[href="/today"]`);
-            await note.waitFor();
-            // Painted before the app runs, with a bar of its own that the app's takes the place of.
-            await page.locator(".frame").waitFor({ state: "detached" });
+            await middle(page, NOTE);
             await page.waitForTimeout(500);
-            const [from, to] = [await note.boundingBox(), await place.boundingBox()];
-            if (!from || !to) throw new Error("There is no note on Home, or no Needs you in the bar.");
+            const from = await middle(page, NOTE);
+            const to = await middle(page, `${bar} a[href="/today"]`);
             await devtools.send("Emulation.setCPUThrottlingRate", { rate: 6 });
-            const first = press({ x: from.x + 20, y: from.y + from.height / 2 });
+            const first = press(from);
             await setTimeout(gap);
-            await Promise.all([first, press({ x: to.x + to.width / 2, y: to.y + to.height / 2 })]);
+            await Promise.all([first, press(to)]);
             await devtools.send("Emulation.setCPUThrottlingRate", { rate: 1 });
             await page.waitForTimeout(400);
             const { pathname } = new URL(page.url());

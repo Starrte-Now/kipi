@@ -9,8 +9,10 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const slots: Array<{ name: string; released: boolean }> = [];
 let releasedOnce: () => void = () => {};
+let refused: Error | undefined;
 vi.mock("@kipi/sync/browser", () => ({
   openTabStore: async (name: string) => {
+    if (refused) throw refused;
     const slot = { name, released: false };
     slots.push(slot);
     const store: Store = { load: async () => undefined, write: async () => {} };
@@ -37,7 +39,10 @@ class FakeSocket extends EventTarget {
   close() {}
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  refused = undefined;
+});
 
 describe("record", () => {
   it("opens and connects nothing for a session that answers after sign-out", async () => {
@@ -64,6 +69,22 @@ describe("record", () => {
     await starting;
     expect(slots).toEqual([{ name: "kipi:ada", released: true }]);
     expect(sockets).toEqual([]);
+  });
+});
+
+describe("a browser that won't keep a copy on the device", () => {
+  it("still opens the record, from the server", async () => {
+    vi.resetModules();
+    localStorage.setItem("kipi:user", "ada");
+    refused = new Error("The provided callback is no longer runnable.");
+    const before = sockets.length;
+    vi.stubGlobal("WebSocket", FakeSocket);
+    vi.stubGlobal("fetch", async (path: string) =>
+      Response.json(path === "/api/session" ? { user: "ada" } : { manifest: null, files: [], proposals: [] }),
+    );
+    const { start } = await import("./record.ts");
+    await start();
+    expect(sockets.length).toBe(before + 1);
   });
 });
 

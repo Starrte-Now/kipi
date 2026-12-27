@@ -4,6 +4,7 @@ import { parse, parseDocument } from "yaml";
 
 import { CATALOG } from "./growth.ts";
 import { isUlid } from "./ids.ts";
+import { LOCKED_KINDS } from "./lock.ts";
 import { str } from "./note.ts";
 import type { Fields } from "./note.ts";
 import { isRelationPath } from "./paths.ts";
@@ -196,6 +197,17 @@ export const BUILT_IN_TYPES: Manifest["types"] = {
       file: { kind: "text", example: "files/transcript-bsc.pdf" },
       proves: { kind: "list" },
       extracted: { kind: "mapping", example: "{cgpa: 3.82, scale: 4}" },
+    },
+  },
+  /** A passport or ID in Kipi's lock (lock.ts). These fields are all Kipi knows of it: only its person opens the rest. */
+  LockedDocument: {
+    version: 1,
+    folder: "identity",
+    headline: "{title} · expires {expires}",
+    fields: {
+      kind: { values: [...LOCKED_KINDS], required: true },
+      kept: { values: ["kipi-lock"], required: true },
+      expires: { kind: "date" },
     },
   },
   Diary: {

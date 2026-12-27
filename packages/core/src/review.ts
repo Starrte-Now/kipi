@@ -85,6 +85,7 @@ const STRUCTURAL = new Set([
   "supersedes_rev",
   "proves",
   "requirements",
+  "kept",
 ]);
 const CHECK_KEYS = new Set(["type", "field", "gte", "lte", "gt", "lt", "valid_on", "count_gte", "for"]);
 const DATE_ORDER = [

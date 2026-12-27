@@ -50,6 +50,19 @@ export {
 } from "./company.ts";
 export { labelsOf } from "./labels.ts";
 export { merge, merge3, type Merged } from "./merge.ts";
+export {
+  Box,
+  Lock,
+  LOCK_SALT,
+  LOCKED_KINDS,
+  WrappingKey,
+  type LockedDetails,
+  type LockedItem,
+  type LockedKind,
+  type LockedScan,
+  type SealedItem,
+  type WrappedLock,
+} from "./lock.ts";
 export { must } from "./must.ts";
 export {
   ClientMessage,

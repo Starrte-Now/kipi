@@ -21,7 +21,7 @@ function encoded(bytes: Buffer): Array<string> {
 }
 
 /** Every way a value could be written where it shouldn't be: as it is, in a URL, in hex and in either base64. */
-export function traces(value: string | Uint8Array): Array<Buffer> {
+function traces(value: string | Uint8Array): Array<Buffer> {
   const bytes = Buffer.from(value);
   const texts = [encodeURIComponent(bytes.toString("latin1")), bytes.toString("hex"), ...encoded(bytes)];
   return [bytes, ...texts.map((text) => Buffer.from(text))];

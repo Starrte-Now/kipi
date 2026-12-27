@@ -4,7 +4,9 @@ import {
   CaretDown,
   ChatTeardropText,
   Check,
+  CalendarBlank,
   GearSix,
+  Key,
   Plus,
   SignOut,
   UserCircle,
@@ -15,6 +17,9 @@ import { useEffect, useState } from "react";
 
 import type { SignedIn } from "../kipi-auth.d.ts";
 import { ROLE_NAMES, useCompanies } from "../companies.ts";
+import { useMedia } from "../media.ts";
+import { PHONE } from "../motion.ts";
+import { NARROW } from "../places.ts";
 import { letGo, reachable, useRecord } from "../record.ts";
 
 type Known = Awaited<ReturnType<NonNullable<typeof globalThis.kipiAuth>["accounts"]>>;
@@ -111,6 +116,8 @@ export function Accounts({ onFeedback }: { readonly onFeedback: () => void }) {
   const here = known?.list.find((account) => account.current);
   const list = here && known ? known.list : [];
   const several = list.length > 1;
+  const phone = useMedia(PHONE);
+  const narrow = useMedia(NARROW);
   return (
     <Menu presentation="auto">
       <MenuTrigger
@@ -150,6 +157,19 @@ export function Accounts({ onFeedback }: { readonly onFeedback: () => void }) {
         )}
         {here && <MenuSeparator className="accounts-line" />}
         <Companies />
+        {/* The places the bar has no room for. */}
+        {phone && (
+          <MenuItem onSelect={() => void navigate({ to: "/diary" })}>
+            <CalendarBlank size={20} aria-hidden />
+            Diary
+          </MenuItem>
+        )}
+        {narrow && (
+          <MenuItem onSelect={() => void navigate({ to: "/secrets" })}>
+            <Key size={20} aria-hidden />
+            Passwords and IDs
+          </MenuItem>
+        )}
         <MenuItem onSelect={() => void navigate({ to: "/settings" })}>
           <GearSix size={20} aria-hidden />
           Settings

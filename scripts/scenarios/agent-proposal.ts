@@ -211,8 +211,11 @@ export const firstProject = {
           await page.getByRole("button", { name: new RegExp(`^${decision}`) }).click();
           await page.getByRole("heading", { level: 1, name: "Nothing needs you." }).waitFor();
         }
-        await page.goto(new URL("/#Project", page.url()).href);
-        await page.getByRole("link", { name: /^BusKoi/ }).waitFor();
+        await page.goto(new URL("/", page.url()).href);
+        await page
+          .getByRole("region", { name: "Notes" })
+          .getByRole("link", { name: /BusKoi/ })
+          .waitFor();
       },
     },
     {
@@ -225,7 +228,7 @@ export const firstProject = {
         await page.getByText("All 1 checked.").waitFor();
         await busKoi(freshAgent());
         await page.goto(new URL("/", page.url()).href);
-        await page.getByRole("button", { name: /^What do you need/ }).waitFor();
+        await page.getByRole("textbox", { name: "What do you need?" }).waitFor();
         if (await page.getByRole("region", { name: "Let Claude use it." }).count())
           throw new Error("she is offered what she already has");
       },

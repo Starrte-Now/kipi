@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
+import { Link } from "@tanstack/react-router";
 
 import { layOut } from "../years.ts";
 import type { Drawn, Laid, Moment, Years } from "../years.ts";
-import { NoteLink } from "./Beside.tsx";
 import { Hint } from "./Hint.tsx";
 
 const BAR = 34;
@@ -71,17 +71,18 @@ const said = (name: string, when: string) => (
   </>
 );
 
+const linkTo = (moment: Moment, label: string) => ({
+  to: "/n/$noteId" as const,
+  params: { noteId: moment.noteId },
+  className: "moment",
+  "data-going": moment.going || undefined,
+  "data-loose": moment.loose || undefined,
+  "data-untitled": moment.untitled || undefined,
+  "aria-label": [moment.name, label, moment.when].join(", "),
+});
+
 /** The record laid out in years: what lasted as bars, what happened as dots, and what's still to come. */
-export function Timeline({
-  years,
-  open,
-  onPoint,
-}: {
-  readonly years: Years;
-  /** The note open beside the record. */
-  readonly open: string | undefined;
-  readonly onPoint: (noteId: string) => void;
-}) {
+export function Timeline({ years }: { readonly years: Years }) {
   const [width, setWidth] = useState(0);
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<number>();
@@ -101,19 +102,6 @@ export function Timeline({
   const opened = laid.years.find((one) => one.year === year);
   // Beside the year's own name, if there's room for both.
   const sayToday = opened !== undefined && laid.now - opened.left > 110 && Math.floor(years.now) === year;
-
-  const link = (moment: Moment, label: string) => ({
-    noteId: moment.noteId,
-    beside: true,
-    open,
-    className: "moment",
-    "data-going": moment.going || undefined,
-    "data-loose": moment.loose || undefined,
-    "data-untitled": moment.untitled || undefined,
-    "aria-label": [moment.name, label, moment.when].join(", "),
-    onPointerEnter: () => onPoint(moment.noteId),
-    onFocus: () => onPoint(moment.noteId),
-  });
 
   return (
     <section
@@ -197,8 +185,8 @@ export function Timeline({
                         key={`${moment.noteId} ${thing.as}`}
                         hint={said(moment.name, moment.when)}
                         render={
-                          <NoteLink
-                            {...link(moment, row.label)}
+                          <Link
+                            {...linkTo(moment, row.label)}
                             data-as={thing.as}
                             data-tight={
                               ("width" in thing && textWidth(text ?? "") > thing.width - 22) || undefined

@@ -28,9 +28,8 @@ it("counts everything that waits as the bar does, whoever sent it", async () => 
     proposals: [change("a", "MacBook"), change("b", "MacBook"), change("c", "Claude")],
   });
   await using screen = await render(<FirstNeed />);
-  await expect.element(screen.getByText("3 things wait for your answer")).toBeVisible();
-  await expect.element(screen.getByText("3 suggestions")).toBeVisible();
-  await expect.element(screen.getByRole("link", { name: "Answer them" })).toHaveAttribute("href", "/today");
+  await expect.element(screen.getByText("3 things need your answer.")).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "3 things" })).toHaveAttribute("href", "/today");
 });
 
 it("says a delete is one, and of what", async () => {
@@ -56,5 +55,33 @@ it("says a delete is one, and of what", async () => {
     proposals: [gone],
   });
   await using screen = await render(<FirstNeed />);
-  await expect.element(screen.getByText("Delete transcript.md")).toBeVisible();
+  await expect.element(screen.getByText("Claude suggests Delete transcript.md.")).toBeVisible();
+});
+
+it("asks for one small change in full", async () => {
+  const small: ProposalItem = {
+    ...change("a", "Claude"),
+    items: [
+      {
+        noteId: "a",
+        path: "facts/ryokan.md",
+        baseRev: 2,
+        class: "normal",
+        patch: { fields: { doors_open: { before: "3 pm", after: "4 pm" } } },
+      },
+    ],
+  };
+  vi.mocked(useRecord).mockReturnValue({
+    client: tab().client,
+    status: "offline",
+    manifest: null,
+    files: [],
+    filesLoaded: true,
+    schemaLoaded: true,
+    proposals: [small],
+  });
+  await using screen = await render(<FirstNeed />);
+  await expect
+    .element(screen.getByText("Claude asks: change Doors open to 4 pm in ryokan.md?"))
+    .toBeVisible();
 });

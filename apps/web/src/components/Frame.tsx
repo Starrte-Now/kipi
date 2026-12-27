@@ -1,4 +1,5 @@
 import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 
 import { PHONE_PLACES, PLACES } from "../places.ts";
 import { PageLoading } from "./Loading.tsx";
@@ -6,22 +7,13 @@ import { Mark } from "./Mark.tsx";
 
 const Place = ({
   place: { to, label, icon: Glyph },
-  icon = false,
 }: {
-  readonly place: (typeof PLACES)[number];
-  readonly icon?: boolean;
+  readonly place: (typeof PLACES)[number] & { readonly icon?: Icon };
 }) => (
   <a href={to} className={to === "/today" ? "needs-place" : undefined}>
-    {icon && <Glyph size={23} aria-hidden />}
+    {Glyph && <Glyph size={23} aria-hidden />}
     {label}
   </a>
-);
-
-const Add = ({ phone = false }: { readonly phone?: boolean }) => (
-  <button type="button" inert className="add-menu">
-    <Plus size={phone ? 23 : 17} weight="bold" aria-hidden />
-    Add
-  </button>
 );
 
 /**
@@ -42,13 +34,13 @@ export function Frame() {
           ))}
         </nav>
         <div className="bar-end">
-          <button type="button" inert className="find" aria-label="Find anything">
-            <MagnifyingGlass size={17} />
-            <span className="find-label">Find anything</span>
-            <kbd>⌘K</kbd>
-          </button>
-          <Add />
+          <a href="/#find" className="find">
+            Find
+          </a>
           <span className="account" />
+          <a href="/new" className="new-note">
+            New note
+          </a>
         </div>
       </header>
       <main className="main">
@@ -57,12 +49,19 @@ export function Frame() {
       <nav className="tabs" aria-label="Main, at the bottom">
         <div>
           {PHONE_PLACES.map((place) =>
-            place === "add" ? <Add key="add" phone /> : <Place key={place.to} place={place} icon />,
+            place !== "new" ? (
+              <Place key={place.to} place={place} />
+            ) : (
+              <a key="new" href="/new" className="write" aria-label="New note">
+                <Plus size={23} weight="bold" aria-hidden />
+                New
+              </a>
+            ),
           )}
         </div>
-        <button type="button" inert aria-label="Find">
+        <a href="/#find" className="seek" aria-label="Find">
           <MagnifyingGlass size={25} weight="bold" aria-hidden />
-        </button>
+        </a>
       </nav>
     </div>
   );

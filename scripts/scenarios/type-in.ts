@@ -2,12 +2,29 @@ import type { Scenario } from "./scenario.ts";
 
 export default {
   empty: true,
-  next: "/new",
+  next: "/new?kind=TestScore",
   steps: [
+    {
+      name: "she writes a note with nothing to file, and it's there after a reload",
+      run: async (page) => {
+        const { origin } = new URL(page.url());
+        await page.goto(`${origin}/new`);
+        await page.getByRole("textbox", { name: "Title" }).fill("Call the visa office");
+        await page.getByRole("textbox", { name: "Title" }).press("Enter");
+        await page.keyboard.type("Ask about the slot in March.");
+        await page.getByText("Saved.", { exact: true }).waitFor();
+        await page.goto(origin);
+        await page
+          .getByRole("region", { name: "Notes" })
+          .getByRole("link", { name: /visa office/ })
+          .click();
+        await page.locator(".preview").getByText("Ask about the slot in March.").waitFor();
+        await page.goto(`${origin}/new?kind=TestScore`);
+      },
+    },
     {
       name: "she types in a score, is told what's missing, and it opens as a private note",
       run: async (page) => {
-        await page.getByRole("link", { name: "Test score" }).click();
         await page.getByRole("button", { name: "Keep it" }).click();
         await page.getByText("Fill in “Test” first.").waitFor();
         await page.getByRole("combobox", { name: "Test" }).click();

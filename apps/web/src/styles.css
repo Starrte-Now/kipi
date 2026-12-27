@@ -309,18 +309,6 @@ kbd,
 .bar nav a[aria-current="page"] {
   color: var(--fg);
 }
-.bar .find {
-  margin-left: auto;
-  min-width: 220px;
-  color: var(--fg-faint);
-  background: transparent;
-  font-weight: 400;
-  border-radius: 999px;
-  padding: 4px 6px 4px 11px;
-}
-.bar .find kbd {
-  margin-left: auto;
-}
 .bar .status {
   display: flex;
   align-items: center;
@@ -382,77 +370,6 @@ kbd,
 .palette-backdrop[data-starting-style],
 .palette-backdrop[data-ending-style] {
   opacity: 0;
-}
-.palette {
-  position: fixed;
-  z-index: 31;
-  top: 14vh;
-  left: 50%;
-  width: min(560px, calc(100vw - 24px));
-  translate: -50% 0;
-  background: var(--bg-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  overflow: hidden;
-  transition:
-    opacity var(--base) var(--ease),
-    transform var(--base) var(--ease);
-  transform-origin: top center;
-}
-.palette[data-starting-style],
-.palette[data-ending-style] {
-  opacity: 0;
-  transform: scale(0.97);
-}
-.palette [data-slot="command-input"] {
-  width: 100%;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  padding: 12px 14px;
-  font-size: 14px;
-  box-shadow: none;
-}
-.palette [data-slot="command-list"] {
-  max-height: min(360px, 50vh);
-  overflow: auto;
-  padding: 6px;
-}
-.palette [data-slot="command-group-label"] {
-  font: 500 11px var(--mono);
-  letter-spacing: 0.04em;
-  color: var(--fg-faint);
-  padding: 8px 8px 4px;
-}
-.palette [data-slot="command-item"] svg {
-  flex: none;
-}
-.palette [data-slot="command-item"] {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  padding: 6px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  color: var(--fg-muted);
-}
-.palette [data-slot="command-item"] .path {
-  margin-left: auto;
-  font: 11px var(--mono);
-  color: var(--fg-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 50%;
-}
-.palette [data-slot="command-item"][data-highlighted] {
-  background: var(--bg-hover);
-  color: var(--fg);
-}
-.palette [data-slot="command-empty"] {
-  padding: 16px 8px;
-  color: var(--fg-muted);
 }
 
 .pane-head {
@@ -1543,15 +1460,6 @@ button.danger {
   .app {
     grid-template: "bar" var(--bar) "main" 1fr / minmax(0, 1fr);
   }
-  .bar .find {
-    min-width: 0;
-    padding: 4px;
-    border-color: transparent;
-  }
-  .bar .find .find-label,
-  .bar .find kbd {
-    display: none;
-  }
   .bar .status:not([data-status="offline"]) {
     font-size: 0;
     gap: 0;
@@ -1783,23 +1691,6 @@ audio.media {
 .rows {
   position: relative;
 }
-/* Behind the rows, so it passes under their words. */
-.row-hover {
-  position: absolute;
-  top: 0;
-  inset-inline: -14px;
-  border-radius: 14px;
-  background: var(--bg-raised);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform 180ms var(--ease),
-    height 180ms var(--ease),
-    opacity var(--fast) ease;
-}
-.row-hover[data-on] {
-  opacity: 1;
-}
 @keyframes row-in {
   from {
     opacity: 0;
@@ -1891,46 +1782,8 @@ audio.media {
   gap: 10px;
   align-items: center;
 }
-
-.palette {
-  filter: none;
-}
-.palette[data-starting-style] {
-  filter: blur(6px);
-}
 .palette-backdrop {
   backdrop-filter: blur(2px);
-}
-.palette [data-slot="command-item"] {
-  position: relative;
-  align-items: center;
-  animation: row-in 240ms var(--ease) backwards;
-  animation-delay: calc(var(--i, 0) * 16ms);
-}
-.palette [data-slot="command-item"][data-highlighted] {
-  background: transparent;
-}
-.palette [data-slot="command-item"] > :not(.palette-hl) {
-  position: relative;
-}
-.palette-hl {
-  position: absolute;
-  inset: 0;
-  border-radius: 6px;
-  background: var(--bg-hover);
-}
-.palette-keys {
-  display: flex;
-  gap: 14px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--border);
-  color: var(--fg-faint);
-  font-size: 11.5px;
-}
-.palette-keys span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
 }
 
 .files li a {
@@ -2002,13 +1855,6 @@ h1,
 h2 {
   text-wrap: balance;
 }
-/* Overlays only: the main pane keeps scroll chaining, so pull-to-refresh still works on a phone. */
-.palette [data-slot="command-list"] {
-  overscroll-behavior: contain;
-}
-.palette [data-slot="command-input"]:focus {
-  border-bottom-color: var(--accent);
-}
 .fields label {
   position: relative;
 }
@@ -2027,25 +1873,6 @@ h2 {
   }
   .keys button {
     white-space: nowrap;
-  }
-  .palette-keys {
-    display: none;
-  }
-  .palette [data-slot="command-item"] {
-    display: grid;
-    grid-template-columns: 15px minmax(0, 1fr);
-    gap: 2px 10px;
-    align-items: start;
-    overflow-wrap: anywhere;
-  }
-  .palette [data-slot="command-item"] svg {
-    margin-top: 2px;
-  }
-  .palette [data-slot="command-item"] .path {
-    grid-column: 2;
-    margin-left: 0;
-    max-width: 100%;
-    white-space: normal;
   }
 }
 .search-gap {

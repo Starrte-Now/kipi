@@ -1,6 +1,6 @@
 # Needs you, Home and review
 
-**Needs you** has everything waiting for your answer on one page, and its number is on every other. **Home** lists everything you've kept, marked with how far you can trust it.
+**Needs you** has everything waiting for your answer on one page, and its number is on every other. **Home** says what your record holds, and lists everything you've kept.
 
 ## Needs you
 
@@ -15,30 +15,18 @@ The number beside **Needs you** counts only the first part, and **Home** says th
 
 ## Read your record
 
-On a phone, **Home** opens with what is going on:
+**Home** says your record back to you, with every note beside it, newest first. Nothing has to be filed: there are no sections to choose from, and what a note is about is found in its own words.
 
-- **The circle**: Kipi's mark. Its large dot turns amber when an agent opened, quoted or changed any of your items in the last week, and the line beside it says how many. Coming up in a list or a search doesn't count. Hold the circle and your kinds open under it: slide down to one, such as **Papers**, and let go to go there. While you're on a kind, the line says how many of its items your AI used. Slide back up and let go to stay on **Home**. A tap opens the same list to press. The first time you open **Home**, it shows you how once; touch anything to end that.
-- **The sentences**: What is due and what runs out, your newest decision, your projects, work and study, and what your agents used. Kipi fills them in from your items' fields, without an AI, so they work offline. A thin amber line marks a name an agent used. Press a name to open it.
-
-Then **Home** asks what you need. Press the question, or `⌘K`, to find anything.
-
-- **Ready to copy**: Up to three facts sit under it, each with **Copy**. The numbers your open applications ask for come first, then your other scores and grades, newest first, and your next deadline. One you've replaced is never offered.
-- **The shelves**: Your record is on up to five: **Applying to**, **Study**, **Work**, **You** and **Everything else**. Press one to see a few of its items, anything that looks wrong first. The kinds under them each open a page with every item of that kind. The shelf you opened last stays open.
-- **Timeline**: At the foot of **Home**, **a timeline** lays your record out in years: a bar for each degree or role, a point for each test, paper or award, and a flag for each deadline ahead. A role with no end date shows only as its first day, unless its note says it's current. It's offered once two items have dates. On a phone it shows one year at a time: swipe or use the arrows for another, and press **Name all** to list its papers, awards and tests.
+- **What's next**: The first date still ahead in any of your notes, called what the note calls it, such as "leaves 3 April". For an application it also says how much is still missing.
+- **The names**: The people, places and subjects your notes keep coming back to, each with how many notes say it. Press one for a page of its notes, which also says what else comes up with it. Press that too and you have the notes that mention both. **Browse names** has every one, by letter, by the latest or by how many notes. Kipi finds them on your device, without an AI, and the list changes as your notes do. If one isn't a name worth a page, press **Hide it** at the foot of its page. That's kept on this device, and **Browse names** brings it back.
+- **The circle**: Kipi's mark. Its large dot turns amber when an agent opened, quoted or changed any of these notes in the last week, and the line beside it says how many and how many of those are new. Press the number to see them. Coming up in a list or a search doesn't count. On a phone, hold the circle and your names open under it: slide down to one and let go to go there, or slide back up to stay. A tap opens the same list to press. The first time you open **Home** on a phone, it shows you how once; touch anything to end that.
+- **What waits**: When an agent asks for one small change, **Home** says all of it. Press it to answer on **Needs you**.
+- **Ready to copy**: Up to three details on slips of paper, each with **Copy**: what you copied before, then short values from the notes your agents used and the newest ones, then the next date. A slip says **Check** instead while a change to that detail waits for your answer. One you've replaced is never offered.
+- **The notes**: The day each was kept is on the left. An amber dot marks one your agents used this week. One that was replaced, looks wrong or disagrees with another says so.
+- **Timeline**: At the foot of the notes, **a timeline** lays your record out in years: a bar for each degree or role, a point for each test, paper or award, and a flag for each deadline ahead. A role with no end date shows only as its first day, unless its note says it's current. It's offered once two items have dates. On a phone it shows one year at a time: swipe or use the arrows for another, and press **Name all** to list its papers, awards and tests.
 - **Folders**: Beside it, **folders** shows the same notes as your files are kept.
 
-On a kind's page and the timeline, press an item and it opens beside the list, where you can read and change it. Press another to see that one, or use `j` and `k` to go through them. `Esc` or Back closes it, and **Open full page** gives it the whole window. On a phone, and from a shelf, it opens as its own page.
-
-On a wide screen, the page that proves an item shows beside a kind's list as you point at it. An item with no page shows what its note says.
-
-Each line is the item's name, its details and its value. A long name is cut to one line: point at it to read the whole of it. A kind's page says in words how much of it you've checked. Only a line with something to look into has a mark:
-
-| Mark                                          | Meaning                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| **No mark**                                   | Nothing is wrong with it. The note itself says **Checked** or **Not checked**. |
-| **Looks wrong**                               | A check found something that disagrees. It names the evidence.                 |
-| **Checked over a year ago, or expiring soon** | Check it again.                                                                |
-| **Conflicts with another note**               | Two notes about the same item say different things.                            |
+Press a note and it opens on a sheet of its own. Beside it, or under it on a phone, are the names it mentions, the notes most like it, and where it falls in the list you opened it from. `j` and `k` go on through that list, and the way back says where it leads.
 
 Every note says under its name whether it's checked. When it isn't, **It's right** checks it there.
 

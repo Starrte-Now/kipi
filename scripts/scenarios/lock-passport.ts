@@ -175,8 +175,8 @@ export default {
         wire = await watchWire(page);
         // Its socket opened before anyone watched. This page's opens after.
         await page.reload();
-        await page.getByRole("button", { name: "Add", exact: true }).first().waitFor();
-        await page.locator('input[aria-label="Files to add"]').first().setInputFiles(PDF);
+        await page.getByRole("link", { name: "New note" }).first().click();
+        await page.locator('.new-instead input[type="file"]').setInputFiles(PDF);
         await page.getByRole("heading", { level: 1, name: "Add your passport" }).waitFor();
         await page.getByText(FILE).waitFor();
         await page.getByRole("button", { name: "This file isn't a passport or ID" }).waitFor();

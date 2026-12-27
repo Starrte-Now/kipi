@@ -10,11 +10,10 @@ import { acceptedOf, undoneOf } from "../decode.ts";
 import { wordsOf } from "../fields.ts";
 import { LIST } from "../motion.ts";
 import { fieldLabel, folderLabel, kindName } from "../names.ts";
-import { loadProposals, useRecord } from "../record.ts";
+import { loadProposals, noteTitle, useRecord } from "../record.ts";
 import type { ProposalItem } from "../record.ts";
 import { toast } from "../toast.tsx";
 import { ApproveButton, Plan } from "./Approval.tsx";
-import { noteTitle } from "./Palette.tsx";
 import { Unfold } from "./Unfold.tsx";
 
 type Planned = { readonly planHash: string; readonly items: ReadonlyArray<PlanItem> };

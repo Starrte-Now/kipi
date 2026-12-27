@@ -92,7 +92,7 @@ describe("the shared look", () => {
   });
 
   // Amber means "this needs you": the count beside Needs you, the point of a value being checked, what's waiting, a
-  // text cursor and the highlighter. On a phone's Home it also marks what an AI used this week. As a warning, a
+  // text cursor and the highlighter. On Home it also marks what an AI used this week. As a warning, a
   // badge, a hover or decoration it stops meaning either.
   it("keeps amber for what needs the person, and what their AI used", () => {
     const uses = [...`${LOOK}\n${APP}`.matchAll(/([^{}]+)\{([^{}]*var\(--amber\)[^{}]*)\}/g)].map((match) =>
@@ -103,7 +103,7 @@ describe("the shared look", () => {
     );
     expect(uses.toSorted()).toEqual(
       [
-        ".brief-lines a[data-used]",
+        ".brief-map[data-used]:not(.switch, .primary)",
         ".brief-said b",
         ".card:not(:has(.focus)) .settling:not([data-done]) .fill",
         ".diary-entry mark",
@@ -111,10 +111,12 @@ describe("the shared look", () => {
         ".drop-anywhere::before",
         ".figure .point",
         ".needs-place b",
-        '.palette [data-slot="command-input"]',
+        '.home-ask input:not([type="checkbox"])',
+        ".leads:is([data-used], [data-asks])",
+        ".ledger a[data-used] b::before",
+        ".slip .slip-act[data-asks]:not(.switch, .primary)",
         ".requirements li[data-next] > svg",
         ".requirements li[data-next] > svg path",
-        "button.brief-map[data-used]:not(.switch, .primary)",
         "input.figure-input",
       ].toSorted(),
     );

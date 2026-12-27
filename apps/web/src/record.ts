@@ -674,6 +674,14 @@ export function notesOf(sync: SyncClient | undefined, onlyType?: string): Array<
   return notes.toSorted((a, b) => inPathOrder(a.path, b.path));
 }
 
+/** What a note is called now, or where it was once it's gone. */
+export function noteTitle(sync: SyncClient | undefined, noteId: string, path: string): string {
+  const raw = sync?.working(noteId);
+  if (!sync || raw === undefined) return path.split("/").at(-1) ?? path;
+  const title = fieldsIn(sync, noteId, raw)?.["title"];
+  return typeof title === "string" ? title : path;
+}
+
 /** The note a relation written in another note points at, by path or by id. */
 export function resolveNote(sync: SyncClient, noteId: string, target: string) {
   const notes = sync.state.remote;

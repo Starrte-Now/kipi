@@ -35,8 +35,8 @@ export default {
         if (!value || typeof value !== "object" || !("id" in value) || typeof value.id !== "string")
           throw new Error(`create answered ${JSON.stringify(made)}`);
         factId = value.id;
-        await page.goto(new URL("/#Fact", page.url()).href);
-        await page.getByRole("link", { name: TITLE }).waitFor();
+        await page.goto(new URL("/", page.url()).href);
+        await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: TITLE }).waitFor();
       },
     },
     {
@@ -56,18 +56,14 @@ export default {
       },
     },
     {
-      name: "saying it's right checks the body, and the overview marks it checked",
+      name: "saying it's right checks the body, and its own page says it is checked",
       run: async (page, { agent }) => {
         await page.getByRole("button", { name: /^It's right/ }).click();
         await page.getByText("Checked", { exact: true }).first().waitFor();
         if (!(await factOf(agent, factId)).bodyVerified)
           throw new Error("the record didn't keep the body check");
-        await page.goto(new URL("/#Fact", page.url()).href);
-        await page
-          .getByRole("listitem")
-          .filter({ has: page.getByRole("link", { name: TITLE }) })
-          .getByRole("img", { name: "Checked", exact: true })
-          .waitFor();
+        await page.goto(new URL(`/n/${factId}`, page.url()).href);
+        await page.getByRole("article").getByText("Checked", { exact: true }).waitFor();
       },
     },
     {

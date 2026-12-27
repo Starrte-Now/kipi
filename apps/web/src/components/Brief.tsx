@@ -1,14 +1,12 @@
-import type { Item, QuestionNote } from "@kipi/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 
-import { aiName, briefOf } from "../brief.ts";
-import type { Used } from "../brief.ts";
+import { aiName } from "../brief.ts";
 import { calm } from "../motion.ts";
-import { groupLabel } from "../names.ts";
+import type { Naming } from "../naming.ts";
 import type { Ai } from "../offer.ts";
-import { shelvesOf } from "../shelves.ts";
+import { isNew } from "../place.ts";
 import { Mark } from "./Mark.tsx";
 import { plural } from "./Rows.tsx";
 
@@ -36,47 +34,59 @@ const tick = () => {
   if ("vibrate" in navigator) navigator.vibrate(8);
 };
 
-const ofThese = (lit: number, count: number) =>
-  lit < count
-    ? `${lit} of these ${count}`
-    : count === 1
-      ? "this one"
-      : count === 2
-        ? "both of these"
-        : `all ${count} of these`;
-
 /** What an AI did with these notes, or what it could. Nothing is claimed until it's known. */
 function Said({
   count,
   lit,
-  used,
+  fresh,
+  by,
   connected,
   picked,
 }: {
   readonly count: number;
   readonly lit: number;
-  readonly used: Used | undefined;
+  /** How many of those it used are new this week. */
+  readonly fresh: number;
+  readonly by: ReadonlyArray<string>;
   readonly connected: boolean | undefined;
-  /** They are the notes of the kind under the finger, which its own row names. */
+  /** They are the notes of the name under the finger, which its own row says. */
   readonly picked: boolean;
 }) {
   const notes = plural(count, "note", "notes");
-  if (used && lit > 0)
+  if (lit > 0 && picked)
     return (
       <>
-        {aiName(used.by)} used <b>{picked ? ofThese(lit, count) : `${lit} of your ${notes}`}</b> this week
+        {aiName(by)} used{" "}
+        <b>{lit === count ? (count === 1 ? "it" : `all ${count}`) : `${lit} of these ${count}`}</b> this week
       </>
     );
-  if (picked) return <>{notes}</>;
-  if (connected === false) return <>{notes}. The ones your AI uses will be underlined.</>;
-  return <>{notes} in your record</>;
+  if (lit > 0)
+    return (
+      <>
+        {aiName(by)} used{" "}
+        <Link to="/" search={{ week: "used" }}>
+          <b>{lit === count ? `all ${notes}` : `${lit} of your ${notes}`}</b>
+        </Link>{" "}
+        this week
+        {fresh > 0 && fresh < lit && (
+          <>
+            ,{" "}
+            <Link to="/" search={{ week: "new" }}>
+              {fresh} of them new
+            </Link>
+          </>
+        )}
+      </>
+    );
+  if (!picked && connected === false) return <>{notes}. The ones your AI uses will have a dot.</>;
+  return <>{picked ? notes : `${notes} in your record`}</>;
 }
 
 const HOLD_MS = 170;
 const STRAY = 10;
 
 /**
- * Kipi's mark, its large dot amber when an AI used the notes spoken of. Held, it opens the kinds under the finger that
+ * Kipi's mark, its large dot amber when an AI used the notes spoken of. Held, it opens the names under the finger that
  * holds it, and letting go on one goes there. A tap or a key opens them to be pressed.
  */
 function Disc({
@@ -117,7 +127,7 @@ function Disc({
       type="button"
       className="brief-map"
       data-usage="home-map"
-      aria-label="Your notes. Go to a kind"
+      aria-label="Your notes. Go to a name"
       data-used={used || undefined}
       aria-expanded={open}
       onClick={() => {
@@ -170,21 +180,25 @@ const pause = (ms: number, { signal }: AbortController) =>
     });
   });
 
-/** What is going on in the record: a few sentences, beside the mark, which is also the way to any kind. */
+/** As many names as a finger can pick between. */
+const NAMES = 9;
+/** The last line under the finger: every other name. */
+const ALL = "";
+
+/** Kipi's mark and what an AI did with the notes. On a phone it's also the way to any name, held or pressed. */
 export function Brief({
-  items,
-  notes,
+  naming,
   now,
   ai,
+  phone,
 }: {
-  readonly items: ReadonlyArray<Item>;
-  readonly notes: ReadonlyArray<QuestionNote>;
+  readonly naming: Naming;
   readonly now: number;
   readonly ai: Ai;
+  readonly phone: boolean;
 }) {
-  const used = ai?.used;
   const navigate = useNavigate();
-  /** Where the kinds start, just under what is said, and whether a finger is still down on them. */
+  /** Where the names start, just under what is said, and whether a finger is still down on them. */
   const [open, setOpen] = useState<{ readonly top: number; readonly held: boolean }>();
   const [picked, setPicked] = useState<string>();
   const [told, setTold] = useState(() => isKept(HELD));
@@ -194,43 +208,45 @@ export function Brief({
   const [showing, setShowing] = useState(false);
   const finger = useRef<HTMLDivElement>(null);
 
-  const kinds = useMemo(() => shelvesOf(items).flatMap((shelf) => shelf.kinds), [items]);
-  const ids = useMemo(() => kinds.flatMap(([, mine]) => mine.map(({ noteId }) => noteId)), [kinds]);
-  const lit = useMemo(() => {
-    const mine = new Set(ids);
-    return new Set(used?.notes.flatMap(({ id }) => (mine.has(id) ? [id] : [])));
-  }, [ids, used]);
-  const sentences = useMemo(() => briefOf(items, notes, used, now), [items, notes, used, now]);
+  const { notes, names } = naming;
+  const rows = useMemo(
+    () => [
+      ...names.slice(0, NAMES).map(({ name, ids }) => ({ name, count: ids.length })),
+      ...(names.length > NAMES ? [{ name: ALL, count: names.length }] : []),
+    ],
+    [names],
+  );
   const mine = useMemo(() => {
-    const kind = kinds.find(([type]) => type === picked);
-    return kind && new Set(kind[1].map(({ noteId }) => noteId));
-  }, [kinds, picked]);
-
-  const litNow = mine ? [...mine].filter((id) => lit.has(id)).length : lit.size;
+    const name = picked === undefined ? undefined : naming.by.get(picked);
+    const ids = new Set(name?.ids);
+    return name && notes.filter(({ id }) => ids.has(id));
+  }, [naming, notes, picked]);
+  const lit = (mine ?? notes).filter(({ used }) => used > 0);
+  const goTo = (name: string) => navigate({ to: "/", search: name === ALL ? { view: "names" } : { name } });
 
   const close = () => {
     setOpen(undefined);
     setPicked(undefined);
   };
   /** Only how far down the finger is counts, so it can slide beside the words and not over them. */
-  const kindAt = (y: number) => {
+  const nameAt = (y: number) => {
     const at = [...(list.current?.children ?? [])].findIndex((row) => {
       const { top, bottom } = row.getBoundingClientRect();
       return y >= top && y < bottom;
     });
-    return kinds[at]?.[0];
+    return rows[at]?.name;
   };
 
   const openAt = (held: boolean) => setOpen({ top: said.current?.getBoundingClientRect().bottom ?? 0, held });
   const slideTo = (y: number) => {
-    const next = kindAt(y);
+    const next = nameAt(y);
     if (next !== picked) setPicked(next);
     return next !== picked && next !== undefined;
   };
 
   const showOpen = useEffectEvent(() => openAt(true));
   const showSlide = useEffectEvent((y: number) => slideTo(y));
-  const many = kinds.length > 1;
+  const many = phone && rows.length > 1;
   // Once, and only to someone who is looking at it and doing nothing else. Anything they do ends it.
   useEffect(() => {
     if (!many || isKept(SHOWN) || calm()) return;
@@ -262,13 +278,13 @@ export function Brief({
         }
         return pause(500, stop);
       };
-      // It lands, holds, goes down to the third kind or the last, and comes back to leave them where they were.
+      // It lands, holds, goes down to the third name or the last, and comes back to leave them where they were.
       dot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
       if (!(await move(start, start, 300))) return;
       showOpen();
       if (!(await pause(400, stop))) return;
-      const rows = document.querySelectorAll(".brief-kinds a");
-      const row = rows[Math.min(2, rows.length - 1)]?.getBoundingClientRect();
+      const drawn = document.querySelectorAll(".brief-names a");
+      const row = drawn[Math.min(2, drawn.length - 1)]?.getBoundingClientRect();
       if (!row || !(await move(start, row.top + row.height / 2, 1100))) return;
       await move(row.top + row.height / 2, start, 700);
     };
@@ -287,7 +303,7 @@ export function Brief({
   useEffect(() => {
     if (!open) return;
     const away = ({ target }: MouseEvent) => {
-      if (target instanceof Element && target.closest(".brief-map, .brief-kinds a")) return;
+      if (target instanceof Element && target.closest(".brief-map, .brief-names a")) return;
       setOpen(undefined);
       setPicked(undefined);
     };
@@ -306,43 +322,47 @@ export function Brief({
 
   return (
     <div className="brief">
-      <Disc
-        used={litNow > 0}
-        open={open !== undefined && !showing}
-        onOpen={(held) => {
-          openAt(held);
-          if (held) tick();
-        }}
-        onClose={close}
-        onSlide={(y) => {
-          if (slideTo(y)) tick();
-        }}
-        onLetGo={(y) => {
-          const type = kindAt(y);
-          close();
-          if (type === undefined) return;
-          keep(HELD);
-          setTold(true);
-          void navigate({ to: "/", hash: type });
-        }}
-      />
+      {many ? (
+        <Disc
+          used={lit.length > 0}
+          open={open !== undefined && !showing}
+          onOpen={(held) => {
+            openAt(held);
+            if (held) tick();
+          }}
+          onClose={close}
+          onSlide={(y) => {
+            if (slideTo(y)) tick();
+          }}
+          onLetGo={(y) => {
+            const name = nameAt(y);
+            close();
+            if (name === undefined) return;
+            keep(HELD);
+            setTold(true);
+            void goTo(name);
+          }}
+        />
+      ) : (
+        <Circle used={lit.length > 0} />
+      )}
       {open && (
         <nav
-          className="brief-kinds"
-          aria-label="Kinds"
+          className="brief-names"
+          aria-label="Names"
           inert={showing}
-          style={{ top: open.top, "--kinds": kinds.length }}
+          style={{ top: open.top, "--names": rows.length }}
         >
           <div ref={list}>
-            {kinds.map(([type, { length }]) => (
+            {rows.map(({ name, count }) => (
               <Link
-                key={type}
+                key={name}
                 to="/"
-                hash={type}
-                data-picked={type === picked || undefined}
-                onFocus={() => setPicked(type)}
+                search={name === ALL ? { view: "names" } : { name }}
+                data-picked={name === picked || undefined}
+                onFocus={() => setPicked(name)}
               >
-                {groupLabel(type)} <span>{length}</span>
+                <i>{name === ALL ? "Every name" : name}</i> <span>{count}</span>
               </Link>
             ))}
           </div>
@@ -351,56 +371,40 @@ export function Brief({
       <p ref={said} className="brief-said">
         <span>
           <span>
-            {open?.held && !mine ? (
-              "Slide down to a kind"
+            {open?.held && picked === undefined ? (
+              "Slide down to a name"
             ) : (
               <Said
-                count={mine?.size ?? ids.length}
-                lit={litNow}
-                used={used}
+                count={(mine ?? notes).length}
+                lit={lit.length}
+                fresh={lit.filter((note) => isNew(note, now)).length}
+                by={ai?.used?.by ?? []}
                 connected={ai?.connected}
                 picked={mine !== undefined}
               />
             )}
           </span>
-          {(!told || showing) && (
+          {many && (!told || showing) && (
             <small>
               {showing
                 ? "Hold, slide, then let go"
                 : open?.held
-                  ? mine
-                    ? "Let go to open"
-                    : "Let go here to stay"
-                  : "Hold the circle to go to a kind"}
+                  ? picked === undefined
+                    ? "Let go here to stay"
+                    : "Let go to open"
+                  : "Hold the circle to go to a name"}
             </small>
           )}
         </span>
       </p>
       {showing && <div ref={finger} className="brief-finger" aria-hidden />}
-      <div className="brief-lines">
-        {sentences.map((parts) => (
-          <p key={parts.map((part) => (typeof part === "string" ? part : part.text)).join("")}>
-            {parts.map((part) => {
-              if (typeof part === "string") return part;
-              const [noteId = ""] = part.ids;
-              return part.all === undefined ? (
-                <Link
-                  key={noteId}
-                  to="/n/$noteId"
-                  params={{ noteId }}
-                  data-used={lit.has(noteId) || undefined}
-                >
-                  {part.text}
-                </Link>
-              ) : (
-                <Link key={part.all} to="/" hash={part.all}>
-                  {part.text}
-                </Link>
-              );
-            })}
-          </p>
-        ))}
-      </div>
     </div>
   );
 }
+
+/** The mark where there is nothing to hold it for. */
+export const Circle = ({ used }: { readonly used: boolean }) => (
+  <div className="brief-map" data-used={used || undefined}>
+    <Mark />
+  </div>
+);

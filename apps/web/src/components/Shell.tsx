@@ -1,29 +1,27 @@
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlass, Plus } from "@phosphor-icons/react";
+import type { Icon } from "@phosphor-icons/react";
 import { Link, useLocation, useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import type { AnyRoute } from "@tanstack/react-router";
 import { Toasts } from "../toast.tsx";
 import { MotionConfig } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { forgetSentBack, sentBack } from "../auth.ts";
-import { BASE, PHONE, still } from "../motion.ts";
-import { OpenFind } from "../finding.ts";
+import { BASE, still } from "../motion.ts";
+import { askHere, OpenKeys } from "../finding.ts";
 import { useHotkeys } from "../hotkeys.ts";
 import { linkHere } from "../invite.ts";
 import { start, useOnline, useRecord } from "../record.ts";
 import type { Status } from "../record.ts";
 import { PHONE_PLACES, PLACES } from "../places.ts";
-import { useGlide } from "../tabrow.ts";
 import { followDevice } from "../theme.ts";
 import { viewed } from "../usage.ts";
 import { AddingDock, DropAnywhere } from "./AddFile.tsx";
-import { AddMenu } from "./AddMenu.tsx";
 import { Accounts } from "./Accounts.tsx";
 import { Feedback } from "./Feedback.tsx";
 import { HotkeysHelp } from "./Hotkeys.tsx";
 import { Mark } from "./Mark.tsx";
-import { Palette } from "./Palette.tsx";
 import { Say } from "./Say.tsx";
 import { IN_SETTINGS, SettingsBack } from "./Settings.tsx";
 import { NeedsBack, NeedsPlace } from "./Waits.tsx";
@@ -44,8 +42,8 @@ const DECIDING = /^\/(?:today|review|values|questions|proposals|approvals)/;
 const placeOf = (pathname: string) =>
   /^\/(?:$|n\/)/.test(pathname)
     ? "/"
-    : pathname === "/diary"
-      ? "/diary"
+    : pathname === "/diary" || pathname === "/secrets"
+      ? pathname
       : DECIDING.test(pathname)
         ? "/today"
         : pathname.startsWith("/files")
@@ -55,22 +53,21 @@ const placeOf = (pathname: string) =>
 function Place({
   place: { to, label, icon: Glyph },
   here,
-  icon = false,
 }: {
-  readonly place: (typeof PLACES)[number];
+  /** With its picture on a phone, and in words alone on top. */
+  readonly place: (typeof PLACES)[number] & { readonly icon?: Icon };
   readonly here: string | undefined;
-  readonly icon?: boolean;
 }) {
   const lit = here === to;
   return to === "/today" ? (
-    <NeedsPlace here={lit} icon={icon} />
+    <NeedsPlace here={lit} icon={Glyph !== undefined} />
   ) : (
     <Link
       to={to}
       aria-current={lit ? "page" : undefined}
       aria-keyshortcuts={String(PLACES.findIndex((place) => place.to === to) + 1)}
     >
-      {icon && <Glyph size={23} weight={lit ? "fill" : "regular"} aria-hidden />}
+      {Glyph && <Glyph size={23} weight={lit ? "fill" : "regular"} aria-hidden />}
       {label}
     </Link>
   );
@@ -151,15 +148,14 @@ export function Shell({ children }: { readonly children: ReactNode }) {
   // The page on the screen. The one being gone to is known before that (`pathname`), and must not move this one.
   const own = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "/" });
   const navigate = useNavigate();
-  const [palette, setPalette] = useState(() => location.hash === FIND);
+  /** Home is where anything is looked for, so from any other page that is where Find goes. */
+  const find = () => {
+    if (!askHere()) void navigate({ to: "/", state: { finding: "now" } });
+  };
   const [help, setHelp] = useState(false);
   const [feedback, setFeedback] = useState(false);
-  /** Which of the two Adds is open: the bar's, or a phone's. Only one is ever on the screen. */
-  const [adding, setAdding] = useState<"bar" | "phone" | undefined>(() =>
-    location.hash !== ADD ? undefined : matchMedia(PHONE).matches ? "phone" : "bar",
-  );
   useHotkeys({
-    find: () => setPalette(true),
+    find,
     folders: () => void navigate({ to: "/", search: { view: "folders" } }),
     help: () => setHelp(true),
   });
@@ -168,9 +164,7 @@ export function Shell({ children }: { readonly children: ReactNode }) {
   if (over !== pathname) {
     // Whatever stood open over the last page, Back included.
     setOver(pathname);
-    setPalette(false);
     setHelp(false);
-    setAdding(undefined);
   }
   useEveryPage(client !== undefined);
   // A note opened beside the list is a note seen.
@@ -180,8 +174,6 @@ export function Shell({ children }: { readonly children: ReactNode }) {
   const here = placeOf(pathname);
   // What is added or dropped goes in the person's own record, so never while a company's page is open.
   const ownRecord = !own.startsWith("/c/");
-  const bar = useRef<HTMLElement>(null);
-  useGlide(bar, "bar", pathname);
   const main = useRef<HTMLElement>(null);
   const shown = useRef<string>(undefined);
   useLayoutEffect(() => {
@@ -200,11 +192,11 @@ export function Shell({ children }: { readonly children: ReactNode }) {
   }, [own]);
   useEffect(() => void start(), []);
   useEffect(followDevice, []);
-  // Found once: coming back to this page later isn't asking again.
+  // Asked for once: coming back to this page later isn't asking again.
   useEffect(() => {
-    if (location.hash === FIND || location.hash === ADD)
-      history.replaceState(history.state, "", location.pathname + location.search);
-  }, []);
+    if (location.hash === FIND) void navigate({ to: "/", state: { finding: "now" }, replace: true });
+    else if (location.hash === ADD) void navigate({ to: "/new", replace: true });
+  }, [navigate]);
   useEffect(() => {
     // A field saves when it's left, and closing the page is leaving it.
     const leave = () => document.activeElement instanceof HTMLElement && document.activeElement.blur();
@@ -217,12 +209,12 @@ export function Shell({ children }: { readonly children: ReactNode }) {
     forgetSentBack();
     viewed(address);
   }, [address, status]);
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+    event.preventDefault();
+    find();
+  });
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
-      event.preventDefault();
-      setPalette((open) => !open);
-    };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, []);
@@ -234,59 +226,51 @@ export function Shell({ children }: { readonly children: ReactNode }) {
           <Link to="/" className="home" aria-label="Home">
             <Mark />
           </Link>
-          <nav ref={bar} aria-label="Main">
+          <nav aria-label="Main">
             {PLACES.map((place) => (
               <Place key={place.to} place={place} here={here} />
             ))}
           </nav>
           <div className="bar-end">
             <Reach status={status} />
-            <button
-              type="button"
-              className="find"
-              aria-label="Find anything"
-              onClick={() => setPalette(true)}
-            >
-              <MagnifyingGlass size={17} />
-              <span className="find-label">Find anything</span>
-              <kbd>⌘K</kbd>
+            <button type="button" className="find" onClick={find}>
+              Find
             </button>
-            {ownRecord && (
-              <AddMenu open={adding === "bar"} onOpenChange={(open) => setAdding(open ? "bar" : undefined)} />
-            )}
             <Accounts onFeedback={() => setFeedback(true)} />
+            {ownRecord && (
+              <Link to="/new" className="new-note" data-key="a">
+                New note
+              </Link>
+            )}
           </div>
         </header>
         <main ref={main} className="main">
           {CARD.test(own) && <NeedsBack />}
           {IN_SETTINGS.test(own) && <SettingsBack />}
-          <OpenFind value={() => setPalette(true)}>{children}</OpenFind>
+          <OpenKeys value={() => setHelp(true)}>{children}</OpenKeys>
         </main>
         <nav className="tabs" aria-label="Main, at the bottom">
           <div>
             {PHONE_PLACES.map((place) =>
-              place !== "add" ? (
-                <Place key={place.to} place={place} here={here} icon />
+              place !== "new" ? (
+                <Place key={place.to} place={place} here={here} />
               ) : (
                 ownRecord && (
-                  <AddMenu
-                    key="add"
-                    phone
-                    open={adding === "phone"}
-                    onOpenChange={(open) => setAdding(open ? "phone" : undefined)}
-                  />
+                  <Link key="new" to="/new" className="write" aria-label="New note">
+                    <Plus size={23} weight="bold" aria-hidden />
+                    New
+                  </Link>
                 )
               ),
             )}
           </div>
           {/* Something to do, not a place to be, so it stands apart from them. */}
-          <button type="button" aria-label="Find" onClick={() => setPalette(true)}>
+          <button type="button" aria-label="Find" onClick={find}>
             <MagnifyingGlass size={25} weight="bold" aria-hidden />
           </button>
         </nav>
         {ownRecord && <DropAnywhere />}
         <AddingDock shown={!/^\/files\/?$/.test(pathname)} />
-        <Palette open={palette} onOpenChange={setPalette} onKeys={() => setHelp(true)} />
         <HotkeysHelp open={help} onOpenChange={setHelp} />
         <Feedback open={feedback} onOpenChange={setFeedback} />
         <Toasts />

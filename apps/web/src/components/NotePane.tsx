@@ -1,16 +1,16 @@
 import { parseNote } from "@kipi/core";
 import type { Fields } from "@kipi/core";
-import { ArrowLeft } from "@phosphor-icons/react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Skeleton } from "skullet/react";
 
 import { fieldsOf, typeSpec } from "../fields.ts";
-import { groupLabel, kindName, nameOf } from "../names.ts";
+import { kindName, nameOf } from "../names.ts";
 import { useAi } from "../offer.ts";
 import { arriving, fileOf, OFFLINE_SENSITIVE, useRecord } from "../record.ts";
 import { AgentAccess } from "./AgentAccess.tsx";
+import { Back } from "./Back.tsx";
 import { BodyEditor } from "./BodyEditor.tsx";
 import { Clear } from "./Clear.tsx";
 import { DeletedLink } from "./DeleteNote.tsx";
@@ -102,20 +102,11 @@ function NoteHead({
   );
 }
 
-export function NotePane({
-  noteId,
-  onDeleted,
-}: {
-  readonly noteId: string;
-  /** Given where the note is open beside its list, so it needs no way back there: what puts it away once it's deleted. */
-  readonly onDeleted?: () => void;
-}) {
+export function NotePane({ noteId }: { readonly noteId: string }) {
   const { client, manifest, status, files, proposals } = useRecord();
   const alone = useAi()?.allowed === false;
   const [on, setOn] = useState<{ noteId: string; field: string; value: string }>();
-  const [deleted, setDeleted] = useState(false);
-  const left = useLocation({ select: (location) => location.pathname === "/" });
-  const returning = onDeleted ? deleted : left;
+  const returning = useLocation({ select: (location) => location.pathname === "/" });
   const raw = client?.working(noteId);
   const remote = client?.state.remote.get(noteId);
   if (
@@ -143,15 +134,7 @@ export function NotePane({
     return <p className="empty error">This note's front-matter can't be read: {String(error)}</p>;
   }
   if (data["type"] === "LockedDocument")
-    return (
-      <LockedNote
-        client={client}
-        noteId={noteId}
-        data={data}
-        online={status === "live"}
-        {...(onDeleted && { onDeleted })}
-      />
-    );
+    return <LockedNote client={client} noteId={noteId} data={data} online={status === "live"} />;
   const readOnly = remote.class === "sensitive" && status !== "live";
   const file = fileOf(files, remote.path, data["file"]);
   const title = nameOf(typeof data["title"] === "string" ? data["title"] : remote.path, file);
@@ -169,22 +152,7 @@ export function NotePane({
     <article className="note" data-proof={(file ?? proof) !== undefined || undefined}>
       <SearchGap key={`${noteId}:${remote.rev}`} noteId={noteId} online={status === "live"} />
       <header className="pane-head" ref={stickyHead}>
-        {!onDeleted && typeof data["type"] === "string" && (
-          <div>
-            {/* A diary day is listed in the diary, not among the data. */}
-            {data["type"] === "Diary" ? (
-              <Link className="back" data-back to="/diary">
-                <ArrowLeft size={16} weight="bold" aria-hidden />
-                Diary
-              </Link>
-            ) : (
-              <Link className="back" data-back to="/" hash={data["type"]}>
-                <ArrowLeft size={16} weight="bold" aria-hidden />
-                {groupLabel(data["type"])}
-              </Link>
-            )}
-          </div>
-        )}
+        <Back />
         {titled && (
           <TitleEdit
             key={noteId}
@@ -206,13 +174,6 @@ export function NotePane({
           online={status === "live"}
           alone={alone}
           kind={typeof data["type"] === "string" ? sentence(data["type"]) : "No type"}
-          onDeleted={
-            onDeleted &&
-            (() => {
-              setDeleted(true);
-              onDeleted();
-            })
-          }
         >
           <NoteState noteId={noteId} data={data} raw={raw} />
         </NoteHead>

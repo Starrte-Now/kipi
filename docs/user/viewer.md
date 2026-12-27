@@ -4,31 +4,39 @@ Every note and file opens in one pane, with its fields beside its body. The site
 
 ## Find a note
 
-- **Home** (site): Where you land, and where the Kipi mark takes you. It asks what you need, keeps the facts forms ask for ready to copy, and has everything else on a few [shelves](./review.md#read-your-record).
+- **Home** (site): Where you land, and where the Kipi mark takes you. It says [what your record holds](./review.md#read-your-record), with every note beside it.
 - **Files** (site): What just arrived comes first, then every file in piles of its own pages.
-- **Find anything** (site): Press `⌘K` (`Ctrl+K` on Windows and Linux), or the magnifying glass beside the bar at the bottom of a phone. It lists notes with every word you type in their title, path, or uploaded file name, so "ielts" lists your IELTS notes, the score that counts first and one you replaced last. Under those come the lines inside your files and notes that say what you typed, and pressing one opens the file there. Files are searched once you've said what they are, and only while you're online. Scans, photos and vault documents aren't. A file only your passkey opens is searched once you press **Search private files too** and use your passkey. When nothing matches, it offers to type it in, or to look in **Passwords and IDs**, which Find never searches. `Enter` opens the note. **Copy** beside a score or grade copies it, ready for a form, and so does `⌘C` (`Ctrl+C`) on the highlighted note. Names work offline.
+- **Find** (site): Type on the line that asks **What do you need?** on **Home**. `⌘K` (`Ctrl+K` on Windows and Linux), `/` or **Find** in the bar takes you to it from any page, and `Esc` takes you back. It answers as you type:
+  - **Names** first, when what you typed is in one, then every note that says it, with the words lit. Words typed side by side are looked for side by side. **In any order** looks for them apart. A day, a time or a number is taken whole, so "8 April" isn't 18 April.
+  - The slips under the line change to the details that answer you, ready to copy.
+  - **Inside your files** has the pages that say it, and pressing one opens the file there. Files are searched once you've said what they are, and only while you're online. Scans, photos and vault documents aren't. A file only your passkey opens is searched once you press **Search private files too** and use your passkey.
+  - Your companies and Kipi's own pages come last, and **Keep it as a new note** (`⌘Enter`) writes down what nothing says yet. **Passwords and IDs** has its own page, which Find never searches.
+
+  `Enter` opens the first note. On a name's page the line looks only in its notes, and **Look in everything** widens it. Notes are found offline.
+
 - **Folders** (site): **folders**, at the foot of **Home**, opens the folder tree, with a search box. Notes go by their titles. With more than 20 notes, only the top folders start open.
 - **Laptop**: Your notes are markdown files in your folder. See [Local copy](./local-copy.md).
 - **Agents**: Ask your Claude. It searches and cites notes by their stored values. See [Connect an agent](./connect-an-agent.md).
 
-Answered questions stay in your record for your agents, but the tree and **Find anything** hide them. You answer questions on the **Questions** page ([Questions](./questions.md)).
+Answered questions stay in your record for your agents, but the tree and **Find** hide them. You answer questions on the **Questions** page ([Questions](./questions.md)).
 
 ## Keyboard shortcuts
 
 Press `?` on any page to see them all. They work whenever you aren't typing, and **Single-key shortcuts** there turns them off.
 
-| Key             | Action                                                                             |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `1` `2` `3` `4` | Goes to **Home**, **Needs you**, **Files** or **Diary**.                           |
-| `/` or `⌘K`     | Opens **Find anything**.                                                           |
-| `b`             | Opens **Folders**.                                                                 |
-| `j` `k`         | Moves to the next or previous item in a list. `Enter` opens it.                    |
-| `←` `→`         | Moves between tabs, or between files when one is open.                             |
-| `Esc`           | Goes back from a note or file, or closes what's open.                              |
-| `a`             | Opens **Add**.                                                                     |
-| `e`             | Edits the note's text, answers the question, or starts writing in the diary.       |
-| `y` `x`         | Accepts or approves, or rejects. With several on the page, it's the one you're on. |
-| `s`             | Puts it off for later.                                                             |
+| Key                 | Action                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| `1` `2` `3` `4` `5` | Goes to **Home**, **Needs you**, **Files**, **Diary** or **Passwords and IDs**.    |
+| `/` or `⌘K`         | Goes to the line on **Home** that finds anything.                                  |
+| `n`                 | Starts a new note.                                                                 |
+| `b`                 | Opens **Folders**.                                                                 |
+| `j` `k`             | Moves to the next or previous in a list, or from an open note. `Enter` opens it.   |
+| `←` `→`             | Moves between tabs, or between files when one is open.                             |
+| `Esc`               | Goes back from a note or file, or closes what's open.                              |
+| `a`                 | Adds, where a page has its own way to. Anywhere else it starts a new note.         |
+| `e`                 | Edits the note's text, answers the question, or starts writing in the diary.       |
+| `y` `x`             | Accepts or approves, or rejects. With several on the page, it's the one you're on. |
+| `s`                 | Puts it off for later.                                                             |
 
 [Review](./review.md) has a few of its own.
 
@@ -43,13 +51,11 @@ A note shows a form for the fields its type defines, with the page it came from 
 - **Sensitive notes offline**: A sensitive note saves only online. Offline, you can read it but not edit it.
 - **Changes from elsewhere**: An edit from another tab, your phone, your laptop or an agent appears at once. It doesn't move your cursor or drop what you are typing. If two devices change the same field, Kipi keeps both values and asks you to choose in **Needs you**.
 
-**Add**, in the bar on every page, takes **Files**, **Type it in**, a [passport or ID](./privacy.md#passports-and-ids-in-kipis-lock) to lock, or a password. For something typed, pick what it is, such as a test score, a degree or a job, and fill in the few details it asks for. Its page opens with the rest, which can wait. It needs you to be online, because scores and grades are never kept on the device.
+**New note**, in the bar on every page, is a blank sheet. Just start writing: it saves by itself, and says under it which names it will turn up under. There's no type to pick and no folder to choose. While the sheet is empty it also takes files, a [passport or ID](./privacy.md#passports-and-ids-in-kipis-lock) to lock, or a password, and **Fill in a form** asks for the few details a test score, a degree, a job or an application needs, so an application can [check itself](./applications.md) against them. Writing one needs you to be online, because scores and grades are never kept on the device.
 
 Once you say a file is a transcript or a test report, Kipi looks for the few facts forms ask for and asks **Did Kipi read this right?** **Yes, keep it** saves them as their own note, with the page they came from. When it can't read some of it, such as a scan, it asks you to fill in the rest beside the page. No model does this: it finds the words printed beside each value.
 
-While your record has little in it, **Home** keeps an empty place for what forms ask for most: a grade, a test score, a passport and a deadline. Press one to add it.
-
-Add files with **Add → Files**, or drop them anywhere on the site. One file opens at once. Several, or a whole folder, wait on [Files](#add-many-files). New notes also come from your Claude, an [import](./import.md), or a file you add to your [local copy](./local-copy.md). **Move**, **Privacy** and **Delete** are at the end of a note. A deleted note stays in **Recently deleted** for **30 days**.
+Add files with **Add files** on **Files** or an empty **New note**, or drop them anywhere on the site. One file opens at once. Several, or a whole folder, wait on [Files](#add-many-files). New notes also come from your Claude, an [import](./import.md), or a file you add to your [local copy](./local-copy.md). **Move**, **Privacy** and **Delete** are at the end of a note. A deleted note stays in **Recently deleted** for **30 days**.
 
 ## Add many files
 

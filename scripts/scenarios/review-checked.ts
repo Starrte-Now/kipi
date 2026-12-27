@@ -17,12 +17,12 @@ export default {
           body: BODY,
         });
         if (!made.ok) throw new Error(`create answered ${JSON.stringify(made)}`);
-        await page.goto(new URL("/#Fact", page.url()).href);
-        await page.getByRole("link", { name: TITLE }).waitFor();
+        await page.goto(new URL("/", page.url()).href);
+        await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: TITLE }).waitFor();
       },
     },
     {
-      name: "saying it's right checks it, undo brings it back in the session, and the overview marks it checked",
+      name: "saying it's right checks it, undo brings it back in the session, and its own page says it is checked",
       run: async (page) => {
         await page.goto(new URL("/review", page.url()).toString());
         await page.getByRole("heading", { level: 1, name: TITLE }).waitFor();
@@ -40,12 +40,8 @@ export default {
         await page.getByRole("link", { name: "Back to Needs you" }).click();
         await page.getByRole("heading", { level: 1, name: "Nothing needs you." }).waitFor();
         await page.getByRole("link", { name: "Back to Home" }).click();
-        await page.getByRole("button", { name: /^Everything else/ }).click();
-        await page
-          .getByRole("listitem")
-          .filter({ has: page.getByRole("link", { name: TITLE }) })
-          .getByRole("img", { name: "Checked", exact: true })
-          .waitFor();
+        await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: TITLE }).click();
+        await page.getByRole("article").getByText("Checked", { exact: true }).waitFor();
       },
     },
     {
@@ -58,8 +54,8 @@ export default {
     {
       name: "deleting the checked fact returns to the record only after passkey approval",
       run: async (page) => {
-        await page.goto(new URL("/#Fact", page.url()).href);
-        await page.getByRole("link", { name: TITLE }).click();
+        await page.goto(new URL("/", page.url()).href);
+        await page.getByRole("region", { name: "Notes" }).getByRole("link", { name: TITLE }).click();
         await page.getByRole("button", { name: "More" }).click();
         await page.getByRole("menuitem", { name: "Delete" }).click();
         await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

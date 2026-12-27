@@ -29,6 +29,7 @@ import sampleFiles from "./sample-files.ts";
 import seededRecord from "./seeded-record.ts";
 import signInAddress from "./sign-in-address.ts";
 import startProgram from "./start-program.ts";
+import toastClear from "./toast-clear.ts";
 import typeIn from "./type-in.ts";
 import uploadHandoff from "./upload-handoff.ts";
 
@@ -47,6 +48,7 @@ export const SCENARIOS = {
   "first-connection": firstConnection,
   fits,
   "start-program": startProgram,
+  "toast-clear": toastClear,
   diary,
   "disconnect-app": disconnectApp,
   "edit-note": editNote,

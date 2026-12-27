@@ -5,11 +5,13 @@ import type { CDPSession, Page } from "playwright";
 
 import type { Scenario } from "./scenario.ts";
 import { addDevice, useRealPasskeys } from "./virtual-passkey.ts";
-import { traces, watchWire } from "./wire.ts";
+import { keptOnDevice, watchWire } from "./wire.ts";
 
 const SCAN = readFileSync(join(import.meta.dirname, "../../fixtures/scans/passport-scan.pdf"));
 const FILE = "karim-passport-8817.pdf";
 const PDF = { name: FILE, mimeType: "application/pdf", buffer: SCAN };
+/** A message on the socket the page syncs over. */
+const SYNC = "SOCKET /sync";
 const EXPIRES = "2031-05-04";
 /** What is typed. Kipi may know when it expires, and nothing else. */
 const TYPED = {
@@ -21,7 +23,10 @@ const TYPED = {
   Issued: "2021-05-05",
 };
 
-/** Keeps each raw key the page takes in, before it's wiped: the lock's own, and what the passkey answered. */
+/**
+ * Keeps each raw key the page takes in, before it's wiped: the lock's own, and what the passkey answered. And the socket
+ * it syncs over, for something to be planted in.
+ */
 const KEEP_KEYS = `{
   const kept = [];
   const real = SubtleCrypto.prototype.importKey;
@@ -30,7 +35,12 @@ const KEEP_KEYS = `{
     return real.call(this, format, raw, ...rest);
   };
   const get = CredentialsContainer.prototype.get;
-  globalThis.seen = { kept, checks: 0 };
+  globalThis.seen = { kept, checks: 0, socket: undefined };
+  const send = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (message) {
+    globalThis.seen.socket = this;
+    return send.call(this, message);
+  };
   CredentialsContainer.prototype.get = function (...args) {
     globalThis.seen.checks++;
     return get.apply(this, args);
@@ -53,26 +63,48 @@ const secrets = (keys: ReadonlyArray<Uint8Array>): Record<string, string | Uint8
   ...Object.fromEntries(keys.map((key, i) => [`raw key ${i}`, key])),
 });
 
-/** All this browser has kept for the site, as text. */
-const storedIn = (page: Page) =>
-  page.evaluate<string>(`(async () => {
-    const all = [JSON.stringify(localStorage), JSON.stringify(sessionStorage), document.cookie, location.href,
-      JSON.stringify(history.state), ...(await caches.keys())];
-    for (const { name } of await indexedDB.databases()) {
-      const db = await new Promise((done) => { const open = indexedDB.open(name); open.onsuccess = () => done(open.result); });
-      for (const store of db.objectStoreNames)
-        all.push(await new Promise((done) => { const get = db.transaction(store).objectStore(store).getAll(); get.onsuccess = () => done(JSON.stringify(get.result)); }));
-      db.close();
-    }
-    return all.join("\\n");
-  })()`);
-
 async function nothingKept(page: Page, keys: ReadonlyArray<Uint8Array>) {
-  const stored = Buffer.from(await storedIn(page));
-  for (const [name, value] of Object.entries(secrets(keys)))
-    if (traces(value).some((trace) => stored.includes(trace)))
-      throw new Error(`${name} is kept on this device`);
+  const kept = await keptOnDevice(page, secrets(keys));
+  if (kept.length > 0) throw new Error(`kept on this device: ${kept.join("; ")}`);
 }
+
+/** Puts these bytes in one place on the device, and takes them away again. Each is a script given `bytes`. */
+const PLACES: ReadonlyArray<{ readonly where: string; readonly plant: string; readonly clear: string }> = [
+  {
+    where: "localStorage",
+    plant: `localStorage.setItem("planted", btoa(String.fromCharCode(...bytes)))`,
+    clear: `localStorage.removeItem("planted")`,
+  },
+  {
+    where: "sessionStorage",
+    plant: `sessionStorage.setItem("planted", btoa(String.fromCharCode(...bytes)))`,
+    clear: `sessionStorage.removeItem("planted")`,
+  },
+  {
+    where: "Cache Storage",
+    plant: `await (await caches.open("planted")).put("/planted", new Response(bytes))`,
+    clear: `await caches.delete("planted")`,
+  },
+  ...["bytes.buffer", "bytes", "new Blob([bytes])", "{ deep: [new Map([[1, bytes]])] }"].map((value) => ({
+    where: "IndexedDB",
+    plant: `await new Promise((done, failed) => {
+      const open = indexedDB.open("planted");
+      open.onupgradeneeded = () => open.result.createObjectStore("planted");
+      open.onerror = () => failed(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction("planted", "readwrite");
+        tx.objectStore("planted").put(${value}, 1);
+        tx.onabort = () => failed(tx.error);
+        tx.oncomplete = () => { open.result.close(); done(); };
+      };
+    })`,
+    clear: `await new Promise((done, failed) => {
+      const gone = indexedDB.deleteDatabase("planted");
+      gone.onsuccess = () => done();
+      gone.onerror = gone.onblocked = () => failed(new Error("the planted database is still there"));
+    })`,
+  })),
+];
 
 async function type(page: Page) {
   for (const [label, value] of Object.entries({ ...TYPED, Expires: EXPIRES }))
@@ -114,8 +146,9 @@ export default {
         const { page, signIn } = await another();
         const own = await useRealPasskeys(page);
         await addDevice(own, { prf: false });
-        await signIn("/lock");
+        await signIn("/");
         const watched = await watchWire(page);
+        await page.goto(new URL("/lock", page.url()).href);
         await type(page);
         await lockIt(page).click();
         await page
@@ -124,6 +157,7 @@ export default {
           .waitFor();
         const asked = await watched.requests();
         if (asked.includes("POST /api/lock/items")) throw new Error("something was sent all the same");
+        if (!asked.includes(SYNC)) throw new Error("no sync message was seen, so this proves nothing");
         const notes = await page.request.get(new URL("/api/notes", page.url()).href);
         if ((await notes.text()) !== '{"notes":[]}') throw new Error("something was kept all the same");
         const leaks = await watched.leaked(secrets([]));
@@ -136,8 +170,9 @@ export default {
         devices = await useRealPasskeys(page);
         phone = await addDevice(devices, { prf: true });
         await page.addInitScript(KEEP_KEYS);
-        await page.reload();
         wire = await watchWire(page);
+        // Its socket opened before anyone watched. This page's opens after.
+        await page.reload();
         await page.getByRole("button", { name: "Add", exact: true }).first().waitFor();
         await page.locator('input[aria-label="Files to add"]').first().setInputFiles(PDF);
         await page.getByRole("heading", { level: 1, name: "Add your passport" }).waitFor();
@@ -284,7 +319,12 @@ export default {
         if (gone.status() !== 404) throw new Error(`the deleted passport answered ${gone.status()}`);
 
         const asked = await wire.requests();
-        for (const needed of ["POST /api/lock/items", "POST /api/lock/wraps", "POST /account/passkeys/add"])
+        for (const needed of [
+          SYNC,
+          "POST /api/lock/items",
+          "POST /api/lock/wraps",
+          "POST /account/passkeys/add",
+        ])
           if (!asked.includes(needed)) throw new Error(`${needed} was never seen, so this proves nothing`);
         // At least the lock's key and one passkey's answer, or the search below looks for nothing.
         if (keys.filter((raw) => raw.length === 32 && raw.some((byte) => byte !== 0)).length < 4)
@@ -315,12 +355,36 @@ export default {
             const found = await wire.leaked({ [`${name}, ${how}`]: value });
             if (!found.some((leak) => leak.endsWith("in POST /health")))
               throw new Error(`a planted ${name} in ${how} went by unseen`);
-            wire = await watchWire(page);
+            await wire.forget();
           }
         }
         await page.evaluate((sent) => fetch(`/health?q=${sent}`).then(() => undefined), "XK1234567");
         if ((await wire.leaked({ typed: "XK1234567" })).length === 0)
           throw new Error("one planted in an address went by unseen");
+
+        // On the very socket that was open all along. One message, since the record may hang up on it.
+        await wire.forget();
+        const frame = Object.values(planted).map((value) => Buffer.from(value).toString("base64"));
+        await page.evaluate(`globalThis.seen.socket.send(${JSON.stringify(JSON.stringify(frame))})`);
+        const found = await wire.leaked(planted);
+        for (const name of Object.keys(planted))
+          if (!found.includes(`${name} in ${SYNC}`))
+            throw new Error(`a planted ${name} in a sync message went by unseen`);
+
+        for (const { where, plant, clear } of PLACES)
+          for (const [name, value] of Object.entries(planted)) {
+            const run = (script: string) =>
+              page.evaluate(
+                `(async () => { const bytes = new Uint8Array([${[...Buffer.from(value)].join()}]); ${script}; })()`,
+              );
+            await run(plant);
+            const seen = await keptOnDevice(page, { [name]: value });
+            await run(clear);
+            if (!seen.includes(`${name} in ${where}`))
+              throw new Error(`a planted ${name} in ${where} went by unseen, put there by ${plant}`);
+            if ((await keptOnDevice(page, { [name]: value })).length > 0)
+              throw new Error(`${name} was in ${where} without being planted`);
+          }
       },
     },
   ],

@@ -23,9 +23,14 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "color-scheme", content: "dark light" },
       { name: "theme-color", content: "#000000" },
+      // Under the icon on a phone's Home Screen, whichever page it was added from.
+      { name: "apple-mobile-web-app-title", content: "Kipi" },
       { title: "Kipi" },
     ],
     links: [
+      { rel: "icon", href: "/favicon.png", sizes: "48x48" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "stylesheet", href: "/fonts.css" },
       // Found only in the stylesheet, they came after the first words, which then moved.
       ...["sans", "display"].map((face) => ({

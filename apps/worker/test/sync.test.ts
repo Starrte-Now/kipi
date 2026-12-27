@@ -864,19 +864,20 @@ describe("deciding proposals on the site", () => {
     const base = await record(user);
     const { id: connectionId } = await cliToken(base);
     await base.setGrants(connectionId, { level: "propose", sensitive: true, holdDays: 3 });
-    const made = await Promise.all(
-      Array.from({ length: 190 }, (_, n) =>
-        base.mutate(
-          {
-            op: "create",
-            path: `facts/roles/role-${n}.md`,
-            raw: `---\nid: ${ulid()}\ntype: Role\ntitle: Role ${n}\norg: Org ${n}\nstart: "2025-06"\n---\n${"What I did there. ".repeat(40)}\n`,
-            class: "normal",
-          },
-          { actor: `connection:${connectionId}`, connectionId },
-        ),
-      ),
-    );
+    const propose = (n: number) =>
+      base.mutate(
+        {
+          op: "create",
+          path: `facts/roles/role-${n}.md`,
+          raw: `---\nid: ${ulid()}\ntype: Role\ntitle: Role ${n}\norg: Org ${n}\nstart: "2025-06"\n---\n${"What I did there. ".repeat(40)}\n`,
+          class: "normal",
+        },
+        { actor: `connection:${connectionId}`, connectionId },
+      );
+    // Each call from here opens a connection of its own. All 190 at once are more than the test server takes in.
+    const made: Array<Awaited<ReturnType<typeof propose>>> = [];
+    for (let n = 0; n < 190; n += 10)
+      made.push(...(await Promise.all(Array.from({ length: 10 }, (_, i) => propose(n + i)))));
     expect(made.every(({ status }) => status === "proposed")).toBe(true);
     const ids = (await listed(user)).proposals.map((proposal) => proposal.id);
     expect(ids).toHaveLength(190);

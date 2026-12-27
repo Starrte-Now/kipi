@@ -3,17 +3,22 @@ name: preview-cleanup
 on:
   pull_request:
     types: [closed]
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   destroy:
     name: Destroy preview
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
     concurrency:
       group: preview-${{ github.event.pull_request.number }}
       cancel-in-progress: false
@@ -34,3 +39,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+
+  # GitHub doesn't run the job above for a PR closed with a merge conflict, so this finds what it missed.
+  sweep:
+    name: Sweep closed previews
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: preview-sweep
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: dopplerhq/cli-action@4819d808ab99e5cde19a0637a16536a4038fad73 # v4
+      - run: doppler run -- node scripts/sweep-previews.ts
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN_DEV }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

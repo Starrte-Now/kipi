@@ -156,7 +156,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # Fork PRs get no secrets, so only same-repo PRs deploy. preview-cleanup.yml destroys it on close.
+  # Fork PRs get no secrets, so only same-repo PRs deploy. preview-cleanup.yml destroys it on close,
+  # and sweeps up any it missed.
   preview:
     name: Deploy preview
     if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
@@ -173,7 +174,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      # A deploy that waited for a runner can start after its PR closed and was cleaned up, and nothing would destroy it.
+      - id: pr
+        run: echo "state=$(gh pr view "$PR" --json state --jq .state)" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
       - id: deploy
+        if: steps.pr.outputs.state == 'OPEN'
         uses: ./.github/actions/deploy
         with:
           stage: pr-${{ github.event.pull_request.number }}

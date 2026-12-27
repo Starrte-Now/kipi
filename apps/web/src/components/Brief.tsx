@@ -6,11 +6,10 @@ import type { PointerEvent } from "react";
 import { aiName, briefOf } from "../brief.ts";
 import type { Used } from "../brief.ts";
 import { calm } from "../motion.ts";
-import { dotsFor, HALF, MARK_COUNT, pathOf } from "../dots.ts";
-import type { Dots } from "../dots.ts";
 import { groupLabel } from "../names.ts";
 import type { Ai } from "../offer.ts";
 import { shelvesOf } from "../shelves.ts";
+import { Mark } from "./Mark.tsx";
 import { plural } from "./Rows.tsx";
 
 /** Someone has gone somewhere by holding the disc, and so needn't be told they can. */
@@ -69,7 +68,7 @@ function Said({
       </>
     );
   if (picked) return <>{notes}</>;
-  if (connected === false) return <>{notes}. The ones your AI uses will light up.</>;
+  if (connected === false) return <>{notes}. The ones your AI uses will be underlined.</>;
   return <>{notes} in your record</>;
 }
 
@@ -77,47 +76,24 @@ const HOLD_MS = 170;
 const STRAY = 10;
 
 /**
- * One dot for each note, those of a kind together. Held, it opens the kinds under the finger that holds it, and
- * letting go on one goes there. A tap or a key opens them to be pressed.
+ * Kipi's mark, its large dot amber when an AI used the notes spoken of. Held, it opens the kinds under the finger that
+ * holds it, and letting go on one goes there. A tap or a key opens them to be pressed.
  */
-function DotMap({
-  dots,
-  ids,
-  lit,
-  large,
-  picked,
+function Disc({
+  used,
   open,
   onOpen,
   onClose,
   onSlide,
   onLetGo,
 }: {
-  readonly dots: Dots;
-  readonly ids: ReadonlyArray<string>;
-  readonly lit: ReadonlySet<string>;
-  readonly large: number | undefined;
-  readonly picked: ReadonlySet<string> | undefined;
+  readonly used: boolean;
   readonly open: boolean;
   readonly onOpen: (held: boolean) => void;
   readonly onClose: () => void;
   readonly onSlide: (y: number) => void;
   readonly onLetGo: (y: number) => void;
 }) {
-  const paths = useMemo(
-    () =>
-      [true, false].flatMap((bright) =>
-        [false, true].map((used) => ({
-          bright,
-          used,
-          d: pathOf(
-            dots,
-            ids.flatMap((id, i) => ((picked?.has(id) ?? true) === bright && lit.has(id) === used ? [i] : [])),
-            large,
-          ),
-        })),
-      ),
-    [dots, ids, lit, large, picked],
-  );
   const press = useRef<{ x: number; y: number; held: boolean; timer: ReturnType<typeof setTimeout> }>(
     undefined,
   );
@@ -141,7 +117,8 @@ function DotMap({
       type="button"
       className="brief-map"
       data-usage="home-map"
-      aria-label="Your notes, one dot each. Go to a kind"
+      aria-label="Your notes. Go to a kind"
+      data-used={used || undefined}
       aria-expanded={open}
       onClick={() => {
         if (letGo.current) letGo.current = false;
@@ -171,16 +148,7 @@ function DotMap({
         if (event.isPrimary && end()) onClose();
       }}
     >
-      <svg viewBox={`${-HALF} ${-HALF} ${2 * HALF} ${2 * HALF}`} aria-hidden>
-        {paths.map(({ bright, used, d }) => (
-          <path
-            key={`${bright} ${used}`}
-            d={d}
-            data-used={used || undefined}
-            data-dim={!bright || undefined}
-          />
-        ))}
-      </svg>
+      <Mark />
     </button>
   );
 }
@@ -202,7 +170,7 @@ const pause = (ms: number, { signal }: AbortController) =>
     });
   });
 
-/** What is going on in the record: a dot for each note, which is also the way to any kind, and a few sentences. */
+/** What is going on in the record: a few sentences, beside the mark, which is also the way to any kind. */
 export function Brief({
   items,
   notes,
@@ -227,12 +195,7 @@ export function Brief({
   const finger = useRef<HTMLDivElement>(null);
 
   const kinds = useMemo(() => shelvesOf(items).flatMap((shelf) => shelf.kinds), [items]);
-  const { ids, large, dots } = useMemo(() => {
-    const all = kinds.flatMap(([, mine]) => mine.map(({ noteId }) => noteId));
-    const places = dotsFor(all.length);
-    // Seven are the mark, whose last dot is its large one.
-    return { ids: all, large: all.length === MARK_COUNT ? MARK_COUNT - 1 : undefined, dots: places };
-  }, [kinds]);
+  const ids = useMemo(() => kinds.flatMap(([, mine]) => mine.map(({ noteId }) => noteId)), [kinds]);
   const lit = useMemo(() => {
     const mine = new Set(ids);
     return new Set(used?.notes.flatMap(({ id }) => (mine.has(id) ? [id] : [])));
@@ -242,6 +205,8 @@ export function Brief({
     const kind = kinds.find(([type]) => type === picked);
     return kind && new Set(kind[1].map(({ noteId }) => noteId));
   }, [kinds, picked]);
+
+  const litNow = mine ? [...mine].filter((id) => lit.has(id)).length : lit.size;
 
   const close = () => {
     setOpen(undefined);
@@ -341,12 +306,8 @@ export function Brief({
 
   return (
     <div className="brief">
-      <DotMap
-        dots={dots}
-        ids={ids}
-        lit={lit}
-        large={large}
-        picked={mine}
+      <Disc
+        used={litNow > 0}
         open={open !== undefined && !showing}
         onOpen={(held) => {
           openAt(held);
@@ -395,7 +356,7 @@ export function Brief({
             ) : (
               <Said
                 count={mine?.size ?? ids.length}
-                lit={mine ? [...mine].filter((id) => lit.has(id)).length : lit.size}
+                lit={litNow}
                 used={used}
                 connected={ai?.connected}
                 picked={mine !== undefined}

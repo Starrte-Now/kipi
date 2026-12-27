@@ -451,7 +451,7 @@
   scale: 0.985;
 }
 .back svg,
-.home .mark,
+a.home .mark,
 .walk button svg {
   transition: transform 260ms var(--ease);
 }
@@ -463,7 +463,7 @@
   .walk button:last-child:hover svg {
     transform: translateX(3px);
   }
-  .home:hover .mark {
+  a.home:hover .mark {
     transform: rotate(40deg);
   }
 }

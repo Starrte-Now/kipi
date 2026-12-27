@@ -11,6 +11,7 @@ import editNote from "./edit-note.ts";
 import filesHome from "./files-home.ts";
 import firstConnection from "./first-connection.ts";
 import keyboard from "./keyboard.ts";
+import lockPassport from "./lock-passport.ts";
 import loosenNote from "./loosen-note.ts";
 import manyFiles from "./many-files.ts";
 import needsYou from "./needs-you.ts";
@@ -41,6 +42,7 @@ export const SCENARIOS = {
   "edit-note": editNote,
   "files-home": filesHome,
   keyboard,
+  "lock-passport": lockPassport,
   "loosen-note": loosenNote,
   "many-files": manyFiles,
   "needs-you": needsYou,

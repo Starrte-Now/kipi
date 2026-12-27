@@ -1,41 +1,7 @@
-import type { Page } from "playwright";
-
-import { authScript } from "../../apps/worker/src/auth/pages.ts";
 import type { Scenario } from "./scenario.ts";
+import { addDevice, stopRealPasskeys, useRealPasskeys } from "./virtual-passkey.ts";
 
 const SECRET = "login.portal.northvale.example";
-
-const CLERK = "https://clerk.fixture.test";
-
-async function useVirtualPasskey(page: Page) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
-  await page.route(`${CLERK}/**`, (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      headers: { "access-control-allow-origin": "*" },
-      body: `window.Clerk = {
-        load: async () => {},
-        session: { getToken: async () => {} },
-      };`,
-    }),
-  );
-  await page.route("**/auth.js", async (route) => {
-    const script = authScript({ dev: false, clerk: { key: "pk_test_fixture", frontendApi: CLERK } });
-    await route.fulfill({ contentType: "text/javascript", body: await script.text() });
-  });
-  await page.reload();
-}
 
 export default {
   empty: true,
@@ -44,7 +10,8 @@ export default {
     {
       name: "a secret that fills without asking waits for her passkey",
       run: async (page) => {
-        await useVirtualPasskey(page);
+        await addDevice(await useRealPasskeys(page));
+        await page.reload();
         await page.getByRole("button", { name: "Website login" }).click();
         await page.getByLabel("Website").fill("https://portal.northvale.example/login");
         await page.getByLabel("Password").fill("a-fixture-password");
@@ -115,8 +82,7 @@ export default {
     {
       name: "sign out returns to sign-in",
       run: async (page, { tag }) => {
-        await page.unroute("**/auth.js");
-        await page.unroute(`${CLERK}/**`);
+        await stopRealPasskeys(page);
         await page.goto(new URL("/account", page.url()).toString());
         await page.getByText(`+${tag}@`).waitFor();
         await page.locator("#sign-out").click();

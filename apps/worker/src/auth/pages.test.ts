@@ -222,3 +222,80 @@ describe("several accounts on one browser", () => {
     expect(did.filter((one) => one.startsWith("delete"))).toHaveLength(4);
   });
 });
+
+const create = async ({ ticket }: { ticket: string }) => ({ status: "complete", createdSessionId: ticket });
+const parse = (options: object) => ({ ...options });
+
+describe("what a passkey's extensions answered", () => {
+  const SECRET = "cHJmLXNlY3JldC1vZi10aGUtbG9jaw";
+  /** `/auth.js` in a browser whose passkeys answer every ceremony with the lock's secret, and every body it sent. */
+  async function browser(mode: { dev: boolean; hasPasskey: boolean }) {
+    const sent: Array<{ path: string; body: string }> = [];
+    const asked: Array<unknown> = [];
+    const answer = async ({ publicKey }: { publicKey: { extensions?: unknown } }) => {
+      asked.push(publicKey.extensions);
+      return {
+        toJSON: () => ({
+          id: "passkey-1",
+          clientExtensionResults: { prf: { enabled: true, results: { first: SECRET } } },
+        }),
+      };
+    };
+    const Clerk = { load: async () => {}, setActive: async () => {}, client: { signIn: { create } } };
+    interface Ceremonies extends KipiAuth {
+      passkey: (action: string) => Promise<boolean>;
+      addPasskey: () => Promise<boolean>;
+    }
+    const window: { Clerk: typeof Clerk; kipiAuth?: Ceremonies } = { Clerk };
+    const clerk = { key: "pk_test_fixture", frontendApi: "https://clerk.kipi.test" };
+    runInNewContext(await authScript({ dev: mode.dev, ...(!mode.dev && { clerk }) }).text(), {
+      window,
+      document: {
+        createElement: () => ({ dataset: {} }),
+        head: { append: (tag: { onload: () => void }) => tag.onload() },
+      },
+      navigator: { credentials: { get: answer, create: answer } },
+      PublicKeyCredential: { parseRequestOptionsFromJSON: parse, parseCreationOptionsFromJSON: parse },
+      fetch: async (path: string, { body }: { body: string }) => {
+        sent.push({ path, body });
+        if (!path.endsWith("/options")) return Response.json({ ticket: "ticket-1" });
+        return Response.json(
+          mode.hasPasskey || path.startsWith("/sign-in")
+            ? { options: {} }
+            : { options: {}, registration: {} },
+        );
+      },
+    });
+    if (!window.kipiAuth) throw new Error("auth.js set no kipiAuth");
+    return { auth: window.kipiAuth, sent, asked };
+  }
+
+  it.each([
+    ["checking a change", { dev: false, hasPasskey: true }, "/account/passkeys/check"],
+    ["a first approval, which makes one", { dev: false, hasPasskey: false }, "/account/passkeys/add"],
+  ] as const)("never leaves the page when %s", async (_, mode, path) => {
+    const { auth, sent } = await browser(mode);
+    expect(await auth.passkey("change-1")).toBe(true);
+    const last = sent.at(-1);
+    expect(last?.path).toBe(path);
+    expect(JSON.parse(last?.body ?? "")).toEqual({
+      response: { id: "passkey-1", clientExtensionResults: {} },
+    });
+    expect(JSON.stringify(sent)).not.toContain(SECRET);
+  });
+
+  it("never leaves the page when signing in, or adding a passkey with Clerk or in a dev session", async () => {
+    const signing = await browser({ dev: false, hasPasskey: true });
+    expect(await signing.auth.passkeySignIn()).toBe(true);
+    expect(signing.sent.map(({ path }) => path)).toContain("/sign-in/passkey/check");
+    const adding = await browser({ dev: false, hasPasskey: true });
+    const dev = await browser({ dev: true, hasPasskey: true });
+    for (const { auth, sent, asked } of [adding, dev]) {
+      expect(await auth.addPasskey()).toBe(true);
+      expect(sent.at(-1)?.path).toBe("/account/passkeys/add");
+      // It's still asked for, or some devices could never make the lock with this passkey.
+      expect(asked).toEqual([{ prf: {} }]);
+    }
+    expect(JSON.stringify([signing.sent, adding.sent, dev.sent])).not.toContain(SECRET);
+  });
+});

@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { adding, filesIn, underway, useAdding, usePaused } from "../adding.ts";
 import type { Adding } from "../adding.ts";
+import type { CompanyView } from "../companies.ts";
 import { offer } from "../offered.ts";
 import { refresh, useOnline } from "../record.ts";
 import { AnimatePresence, motion } from "motion/react";
@@ -33,13 +34,26 @@ function useProgress(): Progress | undefined {
 }
 
 /**
+ * Offers the lock for files that may be a passport or an ID, on its own page. Nothing of them is sent until the person
+ * says which they are there (AddLocked.tsx).
+ */
+export function useOfferLock() {
+  const navigate = useNavigate();
+  return (files: readonly [File, ...Array<File>], company?: CompanyView) => {
+    offer(files, company);
+    return navigate({ to: "/lock", search: { kind: namesIdentity(files[0].name) ?? "passport" } });
+  };
+}
+
+/**
  * One file opens where it lands. Several go to Files at once, where each shows how it's getting on. One that may be a
- * passport or an ID goes nowhere yet: the person is offered the lock for it first (AddLocked.tsx), and `sure` is how
- * they say it isn't one.
+ * passport or an ID goes nowhere yet: the person is offered the lock for it first, and `sure` is how they say it isn't
+ * one.
  */
 export function useUpload() {
   const navigate = useNavigate();
   const router = useRouter();
+  const offerLock = useOfferLock();
   return async (picked: ReadonlyArray<File>, { sure = false }: { readonly sure?: boolean } = {}) => {
     if (picked.length === 0) return;
     // A new batch starts clean, and one said to be no passport is still of its batch. What failed before stays until
@@ -54,12 +68,12 @@ export function useUpload() {
     // On the lock's own page, whatever is dropped or picked is for the form there.
     const locking = router.state.location.pathname === "/lock";
     const lockable = sure ? [] : picked.filter((file) => locking || namesIdentity(file.name) !== undefined);
-    if (lockable.length > 0) offer(lockable);
+    if (locking) offer(lockable);
     const files = picked.filter((file) => !lockable.includes(file));
-    const [first] = lockable;
+    const [first, ...rest] = lockable;
     if (first && !locking) {
       if (files.length > 0) void adding.add(files).then(refresh);
-      return navigate({ to: "/lock", search: { kind: namesIdentity(first.name) ?? "passport" } });
+      return offerLock([first, ...rest]);
     }
     if (files.length === 0) return;
     const from = router.state.location.pathname;

@@ -1,10 +1,11 @@
 import { isDay, ulid } from "@kipi/core";
 import type { LockedDetails, LockedKind, LockedScan } from "@kipi/core";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import type { SubmitEvent } from "react";
 
 import { adding, MAX_BYTES } from "../adding.ts";
+import { addFileTo } from "../companies.ts";
 import { lockItem } from "../lock.ts";
 import type { Problem } from "../lock.ts";
 import { plainly } from "../names.ts";
@@ -88,12 +89,15 @@ function LockForm({
 }) {
   const id = useId();
   const [noteId] = useState(() => ulid());
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"locking" | "adding">();
   const [wrong, setWrong] = useState<Wrong>();
   const [problem, setProblem] = useState<Problem>();
   const offered = useOffered();
-  const [file] = offered;
+  const file = offered[0]?.file;
+  const company = offered[0]?.company;
   const upload = useUpload();
+  const router = useRouter();
+  const navigate = useNavigate();
   const online = reachable(useRecord().status);
   const labelOf = ({ name, label }: Asked) =>
     name !== "number" ? label : kind === "passport" ? "Passport number" : "ID number";
@@ -116,7 +120,7 @@ function LockForm({
     setWrong(found);
     setProblem(undefined);
     if (found) return form.querySelector<HTMLElement>(`[name="${found.name}"]`)?.focus();
-    setBusy(true);
+    setBusy("locking");
     try {
       const scan: LockedScan | null = file
         ? { name: file.name, type: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }
@@ -126,14 +130,25 @@ function LockForm({
     } catch {
       return setProblem({ kind: "failed", why: "That didn't work, so nothing was saved. Try again." });
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
     settle();
     onLocked({ noteId, kind, expires: details.expires });
   };
-  const notOne = () => {
+  const notOne = async () => {
     if (!file) return;
     settle();
+    if (company) {
+      setBusy("adding");
+      const added = await addFileTo(company, file);
+      setBusy(undefined);
+      if ("error" in added) toast.error(`${file.name} wasn't added. ${added.error}`, { duration: 8000 });
+      else toast.success(added.value);
+      // Someone who has moved on meanwhile, or has another one waiting, stays where they are.
+      if (offered.length === 1 && router.state.location.pathname === "/lock")
+        await navigate({ to: "/c/$companyId", params: { companyId: company.id } });
+      return;
+    }
     // With another one waiting, this page stays.
     void (offered.length > 1 ? adding.add([file]).then(refresh) : upload([file], { sure: true }));
   };
@@ -206,15 +221,29 @@ function LockForm({
         </div>
       </div>
       <div className="decide">
-        <button type="submit" className="primary" data-usage="lock-add" disabled={busy || !online}>
-          {busy ? "Waiting for your passkey…" : online ? "Lock it with your passkey" : "Go online to lock it"}
+        <button
+          type="submit"
+          className="primary"
+          data-usage="lock-add"
+          disabled={busy !== undefined || !online}
+        >
+          {busy === "locking"
+            ? "Waiting for your passkey…"
+            : busy === "adding"
+              ? "Adding…"
+              : online
+                ? "Lock it with your passkey"
+                : "Go online to lock it"}
         </button>
         {file && !busy && (
-          <button type="button" className="ghost" data-usage="lock-not-one" onClick={notOne}>
-            This file isn't a passport or ID
+          <button type="button" className="ghost" data-usage="lock-not-one" onClick={() => void notOne()}>
+            {company ? `Add it to ${company.name}` : "This file isn't a passport or ID"}
           </button>
         )}
       </div>
+      {company && (
+        <p className="muted small">Locked, it stays in your own record. {company.name} doesn't get it.</p>
+      )}
       <LockProblem
         problem={problem}
         onOpeners={(event) => {

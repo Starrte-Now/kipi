@@ -4,7 +4,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { sign } from "./approve.ts";
 import { ask, errorOf, jsonPost } from "./ask.ts";
-import { decode, filesListOf, jsonObject, manifestOf, proposalsListOf, waitingListOf } from "./decode.ts";
+import {
+  decode,
+  filesListOf,
+  jsonObject,
+  manifestOf,
+  proposalsListOf,
+  uploadedOf,
+  waitingListOf,
+} from "./decode.ts";
 import { useLoad } from "./load.ts";
 import type { Asked, FileItem, ProposalItem, Waiting } from "./decode.ts";
 
@@ -192,6 +200,29 @@ const doneOf = <T>(answer: Asked<T>, fallback: string): Done<T> =>
   answer.kind === "ok"
     ? { value: answer.value }
     : { error: answer.kind === "offline" ? OFFLINE : errorOf(answer, fallback) };
+
+/** Adds a file, and says where it went: what an editor adds goes to the owners first. */
+export async function addFileTo({ id, name, role }: CompanyView, file: File): Promise<Done<string>> {
+  const added = await ask(
+    companyPath(id, "/record/files"),
+    {
+      method: "POST",
+      headers: {
+        "content-type": file.type || "application/octet-stream",
+        "x-file-name": encodeURIComponent(file.name),
+      },
+      body: file,
+    },
+    uploadedOf,
+  );
+  if (added.kind === "ok") return { value: role === "owner" ? `Added to ${name}` : "Sent to the owners" };
+  return {
+    error:
+      added.kind === "offline"
+        ? "You're offline, so nothing was added."
+        : errorOf(added, "The upload failed."),
+  };
+}
 
 /** Sends a change, and when the server asks for the owner's passkey, has them sign that exact change and sends it again. */
 async function signedPost<T>(

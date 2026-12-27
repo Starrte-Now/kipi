@@ -8,6 +8,7 @@ import { forgetOffered } from "../offered.ts";
 import { api, useRecord } from "../record.ts";
 import { AddFile } from "./AddFile.tsx";
 import { AddLocked } from "./AddLocked.tsx";
+import { CompanyHome } from "./Company.tsx";
 import { LockedNote } from "./Locked.tsx";
 
 vi.mock(import("../record.ts"), async (original) => ({
@@ -29,6 +30,15 @@ const TYPED = {
   Expires: "2031-05-04",
 };
 
+const ACME = {
+  id: "acme",
+  name: "Acme Robotics",
+  role: "owner",
+  members: [{ id: "priya", name: "Priya Nair", role: "owner", joinedAt: 0, you: true }],
+  invites: [],
+};
+const COMPANY_FILES = "/api/companies/acme/record/files";
+
 /** The record's side, which keeps what it's sent as it came. */
 function server() {
   const wraps: Array<object> = [];
@@ -42,6 +52,11 @@ function server() {
     }
     if (path === "/api/lock")
       return Response.json({ wraps, passkeys: [{ credentialId: "cGhvbmU", addedAt: 0, transports: [] }] });
+    if (path === "/api/companies/acme") return Response.json(ACME);
+    if (path === "/api/companies/acme/record/notes") return Response.json({ notes: [] });
+    if (path === "/api/companies/acme/record/schema") return Response.json({ manifest: null });
+    if (path === COMPANY_FILES && init?.method === "POST")
+      return Response.json({ file: { sha256: "a".repeat(64) } });
     if (path === "/api/lock/items") {
       const { noteId, wrap, lockId, details } = JSON.parse(headers.get("x-lock-item") ?? "");
       if (wrap) wraps.push(wrap);
@@ -214,3 +229,41 @@ it.each(["video.mp4", "ideas.pdf", "grid.png", "David.jpg", "paid invoice.pdf", 
     expect(screen.router.state.location.pathname).not.toBe("/lock");
   },
 );
+
+/** Picks a passport on the company's page, which opens the lock's. */
+async function pickForCompany(screen: Screen) {
+  await userEvent.upload(
+    screen.getByLabelText("Add a file"),
+    new File(["scan"], "passport.pdf", { type: "application/pdf" }),
+  );
+  await vi.waitFor(() => expect(screen.router.state.location.pathname).toBe("/lock"));
+  await screen.rerender(<AddLocked kind="passport" />);
+  await expect.element(screen.getByText("passport.pdf")).toBeVisible();
+}
+
+it("offers the lock for a passport picked for a company, and adds it there only once that's said", async () => {
+  const { sent } = server();
+  await using screen = await render(<CompanyHome companyId="acme" />);
+  await pickForCompany(screen);
+  expect(sent).toEqual([]);
+  await screen.getByRole("button", { name: "Add it to Acme Robotics" }).click();
+  await vi.waitFor(() => expect(screen.router.state.location.pathname).toBe("/c/acme"));
+  expect(sent.map(({ path }) => path)).toEqual([COMPANY_FILES]);
+});
+
+it("keeps a passport picked for a company in the person's own lock, and the company gets nothing", async () => {
+  const { sent } = server();
+  passkey(true);
+  await using screen = await render(<CompanyHome companyId="acme" />);
+  await pickForCompany(screen);
+  await lock(screen);
+  await expect.element(screen.getByRole("heading", { name: "Locked." })).toBeVisible();
+  expect(sent.map(({ path }) => path)).toEqual(["/api/lock/items"]);
+});
+
+it("adds any other file to a company at once", async () => {
+  const { sent } = server();
+  await using screen = await render(<CompanyHome companyId="acme" />);
+  await userEvent.upload(screen.getByLabelText("Add a file"), new File(["terms"], "contract.pdf"));
+  await vi.waitFor(() => expect(sent.map(({ path }) => path)).toEqual([COMPANY_FILES]));
+});

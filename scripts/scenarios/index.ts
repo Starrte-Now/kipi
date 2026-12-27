@@ -11,6 +11,7 @@ import diary from "./diary.ts";
 import disconnectApp from "./disconnect-app.ts";
 import editNote from "./edit-note.ts";
 import filesHome from "./files-home.ts";
+import fits from "./fits.ts";
 import firstConnection from "./first-connection.ts";
 import keyboard from "./keyboard.ts";
 import lockPassport from "./lock-passport.ts";
@@ -42,6 +43,7 @@ export const SCENARIOS = {
   "connect-agent": connectAgent,
   "delete-account": deleteAccount,
   "first-connection": firstConnection,
+  fits,
   "start-program": startProgram,
   diary,
   "disconnect-app": disconnectApp,

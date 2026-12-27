@@ -3,7 +3,7 @@
 import { homeOf, ROLES, USES } from "../uses.ts";
 interface Props { here?: string }
 const { here } = Astro.props;
-const FITS = 6;
+const FITS = 5;
 const current = USES.find(({ slug }) => slug === here);
 const open = (current && homeOf(current)) ?? ROLES[0];
 // The page you're on is always in the list, even when it isn't one of the first.

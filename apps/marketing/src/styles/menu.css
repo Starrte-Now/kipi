@@ -302,15 +302,20 @@
   (min-width: 821px) and (min-aspect-ratio: 4/3) {
   .uses {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(220px, 25vw, 340px);
-    gap: clamp(16px, 2.8vw, 44px);
+    /* The use cases and the example are as wide as each other, until the use cases need the room. */
+    --who: clamp(180px, 18vw, 230px);
+    --gap: clamp(12px, 2.4vw, 36px);
+    --in: clamp(10px, 1.8vw, 24px);
+    --rest: (100% - var(--who) - 2 * var(--gap) - var(--in));
+    grid-template-columns: minmax(0, 1fr) min(var(--rest) / 2, var(--rest) - 336px);
+    gap: var(--gap);
     margin-left: -14px;
   }
   .roles {
     display: grid;
-    grid-template-columns: clamp(192px, 19vw, 240px) minmax(0, 1fr);
+    grid-template-columns: var(--who) minmax(0, 1fr);
     grid-template-rows: repeat(10, 40px) 1fr;
-    column-gap: clamp(16px, 2.8vw, 44px);
+    column-gap: var(--gap);
   }
   .role {
     display: contents;
@@ -336,43 +341,41 @@
     grid-area: 1 / 2 / -1 / 3;
     display: flex;
     flex-direction: column;
-    padding: 0 0 0 clamp(10px, 1.8vw, 24px);
+    padding: 0 0 0 var(--in);
     border-left: 1px solid var(--line);
   }
   .role:not(.on) .list {
     visibility: hidden;
   }
-  .role ul {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 8px;
-  }
   .role li a {
-    height: 100%;
-    min-height: 94px;
-    padding: 12px 14px;
+    padding: 10px 14px 11px;
     border-radius: 8px;
+  }
+  .role li b {
+    font-size: clamp(17px, 1.6vw, 20px);
+  }
+  .role li span {
+    margin-top: 3px;
+    font-size: clamp(15px, 1.3vw, 16px);
   }
   .role li .on {
     background: var(--raised);
   }
   .role .every {
     align-self: flex-start;
+    min-height: 40px;
     margin: auto 0 0 14px;
   }
   .uses .view {
     display: flex;
+    padding: clamp(20px, 2.2vw, 30px);
   }
-}
-@media (min-width: 821px) and (max-width: 1000px) and (min-aspect-ratio: 4/3),
-  (min-width: 821px) and (max-width: 1000px) and (max-aspect-ratio: 5/6) {
-  .role ul {
-    grid-template-columns: minmax(0, 1fr);
+  .view .me {
+    font-size: clamp(16px, 1.4vw, 18px);
   }
-  .role li a {
-    min-height: 0;
-  }
-  .role li:nth-child(n + 5) {
-    display: none;
+  .view .got {
+    margin-top: clamp(20px, 2.4vw, 32px);
+    font-size: clamp(21px, 2.25vw, 34px);
+    line-height: 1.1;
   }
 }

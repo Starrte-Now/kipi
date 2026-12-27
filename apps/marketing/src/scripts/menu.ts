@@ -33,8 +33,8 @@ function startUses() {
   uses.addEventListener("pointermove", ({ target, pointerType, movementX }) => {
     const link = find(target);
     if (pointerType !== "mouse") return;
-    // The way from a role to its use cases can cross the role below, so one doesn't open while you're heading right.
-    const crossing = movementX > 0 && link?.matches("button") === true;
+    // The way to the next column can cross the lines below, so nothing changes while you're heading right.
+    const crossing = movementX > 0;
     if (link === over && !crossing) return;
     over = link;
     clearTimeout(resting);

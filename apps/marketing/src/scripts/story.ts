@@ -1,9 +1,9 @@
-// The page's one long scene. Six papers break into printed dots, the dots gather into a memory, a dot grows back into the
-// paper that answers each question, and one answer lands in three AIs. The amber dot runs through all of it.
+// The page's one long scene. Six papers fold into the six holes of Kipi's logo, a hole opens back into the paper that
+// answers each question, and one answer lands in three AIs. The amber dot runs through all of it.
 import { Clock } from "./clock.ts";
 import type { Leg, Scene } from "./clock.ts";
-import { Cloud, layout, loupe, MARK } from "./cloud.ts";
-import type { Disc, Dot } from "./cloud.ts";
+import { AMBER, Cloud, holeIn, HOLES } from "./cloud.ts";
+import type { Disc } from "./cloud.ts";
 import { startDay } from "./day.ts";
 import { layoutOf } from "./layout.ts";
 import type { Kind } from "./layout.ts";
@@ -44,8 +44,9 @@ const ASKS: ReadonlyArray<{ sheet: string; line: string; scale: number; group: P
 ];
 if (ASKS.length !== ASKED) throw new Error("The story leaves room for a different number of questions");
 const asked = (i: number, u: number) => ASK_FROM + ASK * (i + u);
-const APART = { from: 0.19, step: 0.009, length: 0.045 } as const;
-const BLOOM = [0.375, 0.43] as const;
+/** The disc opens behind the papers, then they fold into it one after another. */
+const BLOOM = [0.19, 0.25] as const;
+const FOLD = { from: 0.215, step: 0.02, length: 0.1 } as const;
 const SPREAD = [0.802, 0.856] as const;
 /** What one machine saves: the dot goes to it, writes, and comes home. Then it goes out to all the others. */
 const SAVE = {
@@ -139,8 +140,8 @@ function canvas(selector: string): HTMLCanvasElement {
   return found;
 }
 
-const apart = (group: number, at: number) =>
-  progress(at, APART.from + APART.step * group, APART.from + APART.step * group + APART.length);
+const folded = (group: number, at: number) =>
+  progress(at, FOLD.from + FOLD.step * group, FOLD.from + FOLD.step * group + FOLD.length);
 
 const move = (el: HTMLElement, pose: Pose, x: number, y: number) => {
   el.style.transform = `translate(-50%,-50%) translate3d(${x}px,${y}px,0) scale(${pose.scale}) rotateX(${pose.rx}deg) rotateY(${pose.ry}deg) rotateZ(${pose.rz}deg)`;
@@ -164,7 +165,6 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   const ending = one(".pin", close);
   const logo = one(".close .logo");
   const said = one(".close .said");
-  const map = layout();
   const cloud = new Cloud(canvas("canvas.memory"));
   const end = new Cloud(canvas("canvas.mark-dots"));
   const papers = PAPERS.map((paper) => ({ ...paper, el: one(`[data-paper=${paper.name}]`, stage) }));
@@ -179,7 +179,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       scale: ask.scale,
       el,
       sheet,
-      group: PAPERS.findIndex(({ name }) => name === ask.group),
+      hole: HOLES[PAPERS.findIndex(({ name }) => name === ask.group)] ?? AMBER,
       ink: one(`[data-line=${ask.line}] u`, sheet),
       words: [...el.querySelectorAll<HTMLElement>("h3 i")],
       answer: one(".answer", el),
@@ -220,9 +220,8 @@ export function startStory(still: boolean, onFrame: () => void): Story {
   let eased = scrollY;
   let before = 0;
   let raf = 0;
-  let sources: ReadonlyArray<Dot> = [];
   const born = performance.now();
-  const pointer = { x: 0, y: 0, on: 0, to: 0, tx: 0, ty: 0 };
+  const pointer = { x: 0, y: 0, on: false, tx: 0, ty: 0 };
 
   // --- The beats. Everything below still reads one long scroll, as if each scene were scrubbed by it.
   const clocks: Record<Name, Clock> = {
@@ -302,118 +301,69 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     if (at < SPREAD[0]) return mixDisc(whole, beside, easeInOut(progress(at, 0.448, 0.488)));
     return mixDisc(beside, top, easeInOut(progress(at, SPREAD[0], SPREAD[1])));
   }
-  const slotOf = (disc: Disc): Box =>
-    round(disc.x + map.amber.x * disc.r, disc.y + map.amber.y * disc.r, map.pitch * 0.47 * disc.r);
-
-  /** Where each printed dot is on its paper, once the paper lies flat. */
-  function print(): ReadonlyArray<Dot> {
-    return papers.flatMap(({ name, el, cols, rows }) => {
-      const pose = poseAt(path[name], FLAT, easeInOut);
-      if (!pose) return [];
-      const [w, h] = [el.offsetWidth * pose.scale, el.offsetHeight * pose.scale];
-      const turn = (pose.rz * Math.PI) / 180;
-      const r = 0.36 * Math.min(w / cols, h / rows);
-      return Array.from({ length: cols * rows }, (_, n) => {
-        const x = (((n % cols) + 0.5) / cols - 0.5) * w;
-        const y = ((Math.floor(n / cols) + 0.5) / rows - 0.5) * h;
-        return {
-          x: centre + pose.x * paper + x * Math.cos(turn) - y * Math.sin(turn),
-          y: height * 0.44 + drop + pose.y * paper + x * Math.sin(turn) + y * Math.cos(turn),
-          r,
-        };
-      });
-    });
-  }
+  const slotOf = (disc: Disc): Box => {
+    const { x, y, r } = holeIn(disc, AMBER);
+    return round(x, y, r);
+  };
 
   function memory(at: number) {
-    if (at < APART.from || at > END + 0.2) return cloud.clear();
+    if (at < BLOOM[0] || at > END + 0.2) return cloud.clear();
     const disc = discAt(at);
     const bloom = progress(at, BLOOM[0], BLOOM[1]);
     const open = { ...disc, r: disc.r * easeInOut(bloom) * (1 + 0.05 * Math.sin(bloom * Math.PI)) };
+    // A paper covers its own hole until it has folded all the way in.
+    const holes = HOLES.filter((_, k) => folded(k, at) === 1).map((hole) => holeIn(disc, hole));
     const now = Math.min(ASKS.length - 1, Math.max(0, Math.floor((at - ASK_FROM) / ASK)));
     const u = (at - ASK_FROM) / ASK - now;
-    const inAsk = at >= ASK_FROM && u <= 1;
-    const glow = inAsk ? easeOut(progress(u, 0.02, 0.16)) * (1 - progress(u, 0.88, 1)) : 0;
-    const group = asks[now]?.group ?? 0;
-    const start = originOf(group);
-    const reach = Math.max(60, disc.r * 0.42);
-    const dots: Array<Dot> = [];
-    const lit: Array<Dot> = [];
-    for (const [i, place] of map.at.entries()) {
-      const { cols, rows } = PAPERS[place.group] ?? { cols: 1, rows: 1 };
-      const left = APART.from + APART.step * place.group + APART.length;
-      if (at < left) {
-        if (apart(place.group, at) < 1) continue;
-      }
-      const late = ((place.n * 11) % (cols * rows)) / (cols * rows);
-      const t = progress(at, left + late * 0.032, left + late * 0.032 + 0.088);
-      const goal = {
-        x: disc.x + place.x * disc.r,
-        y: disc.y + place.y * disc.r,
-        r: map.pitch * 0.345 * disc.r,
-      };
-      const from = sources[i];
-      if (t < 1 && from) {
-        const e = easeInOut(t);
-        // Every dot turns the same way round, so the crowd swirls.
-        const [mx, my] = [
-          (from.x + goal.x) / 2 - (goal.y - from.y) * 0.42,
-          (from.y + goal.y) / 2 + (goal.x - from.x) * 0.42,
-        ];
-        const s = 1 - e;
-        dots.push({
-          x: s * s * from.x + 2 * s * e * mx + e * e * goal.x,
-          y: s * s * from.y + 2 * s * e * my + e * e * goal.y,
-          r: lerp(from.r, goal.r, e) * (1 - 0.28 * Math.sin(e * Math.PI)),
-        });
-        continue;
-      }
-      // Lighting a part sends one ring through the rest.
-      const ring = inAsk
-        ? Math.exp(
-            -(((Math.hypot(place.x - start.x, place.y - start.y) - progress(u, 0, 0.36) * 2.3) / 0.17) ** 2),
-          ) * 0.36
-        : 0;
-      const kept = progress(at, SAVE.home - 0.006, SAVE.home + 0.013);
-      const saved =
-        kept > 0 && kept < 1
-          ? Math.exp(
-              -(((Math.hypot(place.x - map.amber.x, place.y - map.amber.y) - kept * 1.9) / 0.2) ** 2),
-            ) * 0.5
-          : 0;
-      const arrive =
-        Math.exp(-(((Math.hypot(place.x, place.y) - bloom * 1.3) / 0.16) ** 2)) *
-        (bloom > 0 && bloom < 1 ? 0.3 : 0);
-      const here = loupe({ ...goal, r: goal.r * (1 + ring + arrive + saved) }, pointer, reach);
-      if (inAsk && place.group === group) {
-        if (i !== start.i || u < 0.16 || u > 0.985) lit.push({ ...here, r: here.r * (1 + 0.12 * glow) });
-      } else dots.push(here);
-    }
-    cloud.draw(open, dots, lit, 0.64 * glow, glow);
-  }
-  /** The note that opens: its part's own, nearest where the paper goes. */
-  function originOf(group: number) {
-    let best = { i: 0, x: 0, y: 0 };
-    let most = -Infinity;
-    for (const [i, { x, y, group: g }] of map.at.entries()) {
-      const score = wide ? x - Math.abs(y) * 0.4 : y - Math.abs(x) * 0.4;
-      if (g === group && score > most) [best, most] = [{ i, x, y }, score];
-    }
-    return best;
+    const asking = at >= ASK_FROM && u <= 1 ? asks[now] : undefined;
+    const glow = easeOut(progress(u, 0.02, 0.16)) * (1 - progress(u, 0.88, 1));
+    cloud.draw(open, holes, asking && holeIn(disc, asking.hole), glow);
   }
 
   // --- The papers
+  /** A paper on its way between a hole in the disc and its own place: `out` from 0 to 1, `colour` what the hole is filled with. */
+  function unfold(el: HTMLElement, hole: Disc, to: Pose, out: number, colour: string) {
+    const e = easeInOut(out);
+    const full = easeInOut(progress(out, 0.22, 1));
+    const [w, h] = [el.offsetWidth, el.offsetHeight];
+    const side = Math.min(w, h);
+    const arc = Math.sin(e * Math.PI);
+    move(
+      el,
+      {
+        ...to,
+        scale: lerp((hole.r * 2) / side, to.scale, e),
+        rx: arc * 18,
+        ry: arc * -26,
+        rz: lerp(-14, to.rz, e),
+      },
+      lerp(hole.x - width / 2, to.x, e),
+      lerp(hole.y - height * 0.44, to.y, e) - arc * height * 0.05,
+    );
+    el.classList.toggle("bare", out < 1);
+    el.style.clipPath =
+      out < 1
+        ? `inset(${((h - side) / 2) * (1 - full)}px ${((w - side) / 2) * (1 - full)}px round ${lerp(side / 2, 2, full)}px)`
+        : "";
+    el.style.setProperty("--cover", colour);
+    el.style.setProperty("--dim", (1 - progress(out, 0.3, 0.78)).toFixed(3));
+  }
   function pile(at: number, lift: number, risen = 0) {
     const loose = 1 - progress(at, 0.08, FLAT);
     // In a book the pile starts beside the headline: small enough to stay on its own page, and facing the reader more.
     const book = kind === "book";
     const [grow, spread, lean] = book ? [lerp(0.66, 1, risen), 0.012, lerp(0.2, 1, risen)] : [1, 0.05, 1];
-    for (const [k, { name, el, cols, rows }] of papers.entries()) {
-      const q = apart(k, at);
+    for (const [k, { name, el }] of papers.entries()) {
+      const q = folded(k, at);
       const pose = poseAt(path[name], at, easeInOut);
       const shown = pose !== undefined && q < 1;
       el.style.visibility = shown ? "" : "hidden";
       if (!shown) continue;
+      if (q > 0) {
+        const place = { ...pose, x: aside + pose.x * paper, y: drop + pose.y * paper };
+        unfold(el, holeIn(discAt(at), HOLES[k] ?? AMBER), place, 1 - q, "var(--bg)");
+        continue;
+      }
       const deep = (k + 1) * 0.0075 * loose;
       move(
         el,
@@ -422,16 +372,9 @@ export function startStory(still: boolean, onFrame: () => void): Story {
         drop + pose.y * paper * grow + lift * (1 + (5 - k) * spread) + pointer.ty * height * deep,
       );
       el.style.clipPath = "";
-      el.classList.toggle("bare", q > 0);
-      el.style.setProperty("--dim", (q > 0 ? easeOut(progress(q, 0, 0.62)) : pose.dim).toFixed(3));
-      el.style.setProperty("--cover", q > 0 ? "var(--ink)" : "var(--bg)");
-      // The page comes apart the way it was printed: a screen of dots.
-      if (q > 0) {
-        const [w, h] = [el.offsetWidth / cols, el.offsetHeight / rows];
-        const r = lerp(Math.hypot(w, h) * 0.52, 0.36 * Math.min(w, h), easeInOut(q));
-        el.style.maskImage = `radial-gradient(circle at center,#000 ${(r - 0.6).toFixed(2)}px,transparent ${(r + 0.4).toFixed(2)}px)`;
-        el.style.maskSize = `${w}px ${h}px`;
-      } else el.style.maskImage = "";
+      el.classList.remove("bare");
+      el.style.setProperty("--dim", pose.dim.toFixed(3));
+      el.style.setProperty("--cover", "var(--bg)");
     }
   }
 
@@ -454,48 +397,26 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       ask.answer.style.opacity = String(spoken);
       ask.answer.style.transform = `translate3d(0,${(1 - spoken) * 24}px,0)`;
 
-      // A dot opens into the paper it stands for, and closes back into it.
+      // The hole opens into the paper it stands for, and closes back into it.
       const out = progress(u, 0.16, 0.4) * (1 - progress(u, 0.84, 0.985));
       const el = ask.sheet;
       el.style.visibility = out > 0 ? "" : "hidden";
       if (out <= 0) continue;
-      const e = easeInOut(out);
-      const full = easeInOut(progress(out, 0.22, 1));
-      const from = originOf(ask.group);
-      const small = map.pitch * 0.345 * disc.r * 2 * 1.12;
-      const [w, h] = [el.offsetWidth, el.offsetHeight];
-      const side = Math.min(w, h);
-      const whole = ask.scale * { wide: 1, stack: 0.6, book: 0.78 }[kind];
       const goal = {
-        wide: { x: width * 0.432, y: height * 0.52 },
-        stack: { x: centre, y: height * 0.485 },
-        book: { x: centre, y: height * 0.67 },
+        wide: { x: width * 0.432, y: height * 0.52, scale: 1 },
+        stack: { x: centre, y: height * 0.485, scale: 0.6 },
+        book: { x: centre, y: height * 0.67, scale: 0.78 },
       }[kind];
-      const x = lerp(disc.x + from.x * disc.r, goal.x, e) - width / 2;
-      const y =
-        lerp(disc.y + from.y * disc.r, goal.y, e) - Math.sin(e * Math.PI) * height * 0.05 - height * 0.44;
-      move(
-        el,
-        {
-          x: 0,
-          y: 0,
-          scale: lerp(small / side, whole, e),
-          rx: Math.sin(e * Math.PI) * 18,
-          ry: Math.sin(e * Math.PI) * -26,
-          rz: (1 - e) * -14,
-          dim: 0,
-        },
-        x,
-        y - progress(u, 0.4, 0.84) * height * 0.012,
-      );
-      el.style.maskImage = "";
-      el.classList.toggle("bare", out < 1);
-      el.style.clipPath =
-        out < 1
-          ? `inset(${((h - side) / 2) * (1 - full)}px ${((w - side) / 2) * (1 - full)}px round ${lerp(side / 2, 2, full)}px)`
-          : "";
-      el.style.setProperty("--cover", "var(--amber)");
-      el.style.setProperty("--dim", (1 - progress(out, 0.3, 0.78)).toFixed(3));
+      const place = {
+        x: goal.x - width / 2,
+        y: goal.y - height * 0.44 - progress(u, 0.4, 0.84) * height * 0.012,
+        scale: ask.scale * goal.scale,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        dim: 0,
+      };
+      unfold(el, holeIn(disc, ask.hole), place, out, "var(--amber)");
       const swept = easeInOut(progress(u, 0.43, 0.56));
       const let_go = easeInOut(progress(u, 0.73, 0.82));
       ask.ink.style.clipPath = `inset(0 ${(1 - swept) * 100}% 0 ${let_go * 100}% round .9em)`;
@@ -555,7 +476,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     }
   }
 
-  // --- The end: each part of the memory draws together into its own hole in the logo.
+  // --- The end: the disc settles into the logo while its holes open, corner to corner towards the amber dot.
   const merged = () => (still ? 1 : clocks.close.played);
   function finale() {
     const c = merged();
@@ -569,36 +490,16 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       y: lerp(height * 0.53, box.top - view.top + r, shrink),
       r: lerp(Math.min(height * 0.4, page * 0.44), r, shrink),
     };
-    const dots = map.at.map((place) => {
-      const hole = PAPERS[place.group]?.hole ?? [0, 0];
-      const late = ((place.n * 7) % 13) / 13;
-      const t = easeInOut(
-        progress(c, 0.2 + place.group * 0.035 + late * 0.1, 0.6 + place.group * 0.035 + late * 0.1),
-      );
-      const [hx, hy] = [hole[0] / MARK.disc, hole[1] / MARK.disc];
-      const turn = t * (1 - t) * 1.5;
-      const [dx, dy] = [(place.x - hx) * (1 - t), (place.y - hy) * (1 - t)];
-      return loupe(
-        {
-          x: disc.x + (hx + dx * Math.cos(turn) - dy * Math.sin(turn)) * disc.r,
-          y: disc.y + (hy + dx * Math.sin(turn) + dy * Math.cos(turn)) * disc.r,
-          r: lerp(map.pitch * 0.345 * (1 - 0.45 * t), MARK.hole / MARK.disc, t ** 7) * disc.r,
-        },
-        pointer,
-        c < 0.8 ? disc.r * 0.4 : 1,
-      );
+    const holes = HOLES.map((hole) => {
+      const from = 0.1 + (hole.x + hole.y + AMBER.x * 2) * 0.42;
+      return holeIn(disc, { ...hole, r: hole.r * easeOut(progress(c, from, from + 0.2)) });
     });
-    end.draw(disc, dots);
+    end.draw(disc, holes);
     const spoken = easeOut(progress(c, 0.74, 0.94));
     said.style.opacity = String(spoken);
     said.style.transform = `translateY(${(1 - spoken) * 34}px)`;
-    const m = easeInOut(progress(c, 0.3, 0.8));
-    const home = MARK.at / MARK.disc;
-    last = round(
-      view.left + disc.x + lerp(map.amber.x, home, m) * disc.r,
-      view.top + disc.y + lerp(map.amber.y, home, m) * disc.r,
-      lerp(map.pitch * 0.47, MARK.amber / MARK.disc, m) * disc.r,
-    );
+    const amber = holeIn(disc, AMBER);
+    last = round(view.left + amber.x, view.top + amber.y, amber.r);
   }
   let last: Box = round(0, 0, 0);
 
@@ -667,7 +568,8 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       ]),
       { box: inkEnd(saves, false), from: at(SAVE.there), to: at(SAVE.write), gone: true },
       { box: inkEnd(saves, true), from: at(SAVE.wrote), to: at(SAVE.leave) },
-      { box: inMemory, from: at(SAVE.home), to: at(SEND.from) },
+      // Copies go out to the machines, and the logo keeps its own dot until it's off the screen.
+      { box: inMemory, from: at(SAVE.home), to: quietTop },
       {
         box: boxOf(stopAt("quiet")),
         from: quietTop + quietLength * 0.76,
@@ -747,12 +649,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     const step = 1 - Math.exp(-spent / TAU);
     const gap = scrollY - eased;
     eased = Math.abs(gap) < 0.4 ? scrollY : eased + gap * step;
-    pointer.on =
-      Math.abs(pointer.to - pointer.on) < 0.005 ? pointer.to : lerp(pointer.on, pointer.to, step * 0.7);
-    const [gx, gy] = [
-      pointer.to ? (pointer.x / width - 0.5) * 2 : 0,
-      pointer.to ? (pointer.y / height - 0.5) * 2 : 0,
-    ];
+    const [gx, gy] = pointer.on ? [(pointer.x / width - 0.5) * 2, (pointer.y / height - 0.5) * 2] : [0, 0];
     pointer.tx = lerp(pointer.tx, gx, step * 0.5);
     pointer.ty = lerp(pointer.ty, gy, step * 0.5);
     let playing = false;
@@ -775,8 +672,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       pin.style.setProperty("--title", String(1 - progress(gone, 0.12, 0.3)));
       pin.style.setProperty("--rest", String(progress(gone, 0.24, 0.42)));
     }
-    const settling =
-      pointer.on !== pointer.to || Math.abs(pointer.tx - gx) + Math.abs(pointer.ty - gy) > 0.004;
+    const settling = Math.abs(pointer.tx - gx) + Math.abs(pointer.ty - gy) > 0.004;
     if (playing || eased !== scrollY || settling || time - born < 1500) ask();
   }
   function ask() {
@@ -825,7 +721,6 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     notes.size(shape);
     day.size(shape);
     colour();
-    sources = print();
     lay();
     if (still) return finish();
     measure();
@@ -873,17 +768,16 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       "pointermove",
       (event) => {
         if (event.pointerType !== "mouse") return;
-        [pointer.x, pointer.y, pointer.to] = [event.clientX, event.clientY, 1];
+        [pointer.x, pointer.y, pointer.on] = [event.clientX, event.clientY, true];
         ask();
       },
       { passive: true },
     );
     root.addEventListener("pointerleave", () => {
-      pointer.to = 0;
+      pointer.on = false;
       ask();
     });
     void document.fonts.ready.then(() => {
-      sources = print();
       measure();
       ask();
     });

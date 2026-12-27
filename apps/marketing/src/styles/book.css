@@ -137,8 +137,6 @@
   }
   .js:not(.calm) #pricing .plan {
     --pad: 18px;
-    --across: 50;
-    --up: 6;
   }
   .js:not(.calm) #pricing .plan :is(.for, ul, .plus) {
     font-size: 15px;

@@ -1,4 +1,4 @@
-/* What this page adds to site.css: the memory's dots, the new papers, the questions and the AI windows. */
+/* What this page adds to site.css: the memory, the new papers, the questions and the AI windows. */
 .hero h1 {
   font-size: min(15.4vw, calc((var(--vh) - 120px) * 0.37));
   line-height: 0.86;

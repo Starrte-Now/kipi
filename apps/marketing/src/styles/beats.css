@@ -123,14 +123,6 @@ html:has(.story).js:not(.calm) {
   }
   #pricing .plan .field {
     margin-top: 12px;
-    min-height: calc(var(--p) * (var(--up) + 1) + 12px);
-  }
-  #pricing .plan.pro .field {
-    min-height: calc(var(--p) * (var(--up) + 2));
-  }
-  #pricing .plan.pro .dots {
-    height: calc(var(--p) * (var(--up) + 1) + var(--pad));
-    mask: linear-gradient(transparent, #000 calc(var(--p) * 3));
   }
 }
 .js:not(.calm) #pricing {
@@ -215,8 +207,6 @@ html:has(.story).js:not(.calm) {
   }
   .plan {
     --pad: 20px;
-    --across: 50;
-    --up: 6;
   }
   .plan .price,
   .plan .for {
@@ -242,13 +232,6 @@ html:has(.story).js:not(.calm) {
   }
   .plan .field {
     margin-top: 12px;
-  }
-  .plan.pro .field {
-    min-height: calc(var(--p) * (var(--up) + 4));
-  }
-  .plan.pro .dots {
-    height: calc(var(--p) * (var(--up) + 4) + var(--pad));
-    mask: linear-gradient(transparent, #000 calc(var(--p) * 3));
   }
   /* The part is taller than the screen, and a browser lets you stop anywhere in one of those. So its two halves are the stops. */
   .js:not(.calm) main > #pricing {

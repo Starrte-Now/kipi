@@ -1,4 +1,4 @@
-// The two plans, drawn as notes. Dots fill each card from the ground up when you get to it: Free stops at its 300th.
+// Each plan's line of notes, drawn when you get to it: Free's stops at its 300th.
 import { easeInOut, one, play } from "./math.ts";
 
 export function startPlans(still: boolean): { readonly onScroll: () => void } {

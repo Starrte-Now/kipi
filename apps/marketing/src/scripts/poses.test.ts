@@ -14,7 +14,7 @@ describe.each([true, false])("the story's papers and machines (wide: %s)", (wide
     expect(shown(END)).toEqual(expect.arrayContaining([...OUTS]));
   });
 
-  it("lays every paper flat before it breaks into dots", () => {
+  it("lays every paper flat before it folds into the logo", () => {
     for (const name of papers) {
       const pose = poseAt(all[name], FLAT, linear);
       expect(pose?.rx ?? 0).toBeCloseTo(0);

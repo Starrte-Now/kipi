@@ -19,6 +19,7 @@ import Notes from "../components/Notes.astro";
 import Beats from "../components/Beats.astro";
 import Foot from "../components/Foot.astro";
 import Nav from "../components/Nav.astro";
+import Sponsor from "../components/Sponsor.astro";
 import Web from "../components/Web.astro";
 import Mark from "../components/Mark.astro";
 import Cv from "../components/papers/Cv.astro";
@@ -105,7 +106,7 @@ const SHARED = SEEN.filter(({ no }) => !no).length;
       <h1 class="disp" aria-label="One memory. Everywhere."><span class="l"><span>One </span><span>memory.</span></span><span class="l">Everywhere<i class="stop" data-stop="hero"></i></span></h1>
       <div class="row">
         <p>Stop explaining yourself to every new chat. Tell Kipi once, and it's on your laptop, your phone, the web and every AI you connect.</p>
-        <div class="acts"><a class="btn go" href={APP}>Start your memory</a><span>Free for 300 notes</span></div>
+        <div class="acts"><a class="btn go" href={APP}>Start your memory</a><span>Free for 300 notes</span><Sponsor /></div>
       </div>
     </section>
 

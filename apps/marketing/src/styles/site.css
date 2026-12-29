@@ -165,6 +165,7 @@ em {
     background: var(--raised-hover);
   }
   .btn.txt:hover,
+  .sponsor:hover,
   .lfoot a:hover {
     color: var(--ink);
   }
@@ -326,10 +327,34 @@ main {
   text-wrap: pretty;
 }
 .hero .acts {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: 18px;
+  gap: 4px 18px;
   color: var(--muted);
+}
+.hero .sponsor {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+/* Beside the words, the button has the papers reaching in under it. This keeps clear of them. */
+@media (min-width: 950px) {
+  .hero .sponsor {
+    justify-self: end;
+  }
+}
+.sponsor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.sponsor svg {
+  width: auto;
+  height: 19px;
 }
 
 /* The story: one pinned scene, scrubbed by scroll (scripts/story.ts). */
@@ -885,7 +910,7 @@ main {
   align-items: center;
   min-height: 44px;
 }
-.lfoot span {
+.lfoot .sponsor {
   margin-right: auto;
 }
 
@@ -919,6 +944,16 @@ main {
   }
   .hero .row {
     margin-top: 30px;
+  }
+  .hero .sponsor {
+    justify-self: start;
+  }
+  .lfoot span {
+    margin-right: auto;
+  }
+  .lfoot .sponsor {
+    order: 1;
+    flex-basis: 100%;
   }
   .story {
     height: calc(var(--vh) * 5.6);

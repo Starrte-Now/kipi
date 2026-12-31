@@ -4,6 +4,8 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        // A suggestion fails the check like an error. One that is wrong here is "off" below.
+        "ignoreEffectSuggestionsInTscExitCode": false,
         "diagnosticSeverity": {
           "runEffectInsideEffect": "error",
           "tryCatchInEffectGen": "error",

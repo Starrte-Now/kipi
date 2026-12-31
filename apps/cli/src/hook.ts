@@ -168,10 +168,10 @@ export function refusal(
     );
     const all = [...words, ...nested];
     // Anything between the words is an option, so a kipi command that says both is refused.
-    const turnsOn = all.some((word, at) => {
+    const turnsOn = all.some((word, place) => {
       if (!isKipi(word)) return false;
-      const next = all.findIndex((other, i) => i > at && isKipi(other));
-      const said = all.slice(at + 1, next < 0 ? undefined : next);
+      const next = all.findIndex((other, i) => i > place && isKipi(other));
+      const said = all.slice(place + 1, next < 0 ? undefined : next);
       const sensitive = said.indexOf("sensitive");
       return sensitive >= 0 && said.includes("on", sensitive);
     });

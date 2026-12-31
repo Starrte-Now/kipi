@@ -402,7 +402,7 @@ export const mutateCases: Record<string, Case> = {
     const { noteId } = withIelts(sql, fixtures);
     const run = "01M6RUN0000000000000000009";
     const DAY = 24 * 60 * 60_000;
-    const edit = (field: string, now: number) =>
+    const edit = (key: string, now: number) =>
       applied(
         mutate(
           sql,
@@ -410,7 +410,7 @@ export const mutateCases: Record<string, Case> = {
             op: "patch",
             noteId,
             baseRev: getNote(sql, noteId)?.rev ?? 0,
-            ops: [{ op: "set", path: [field], value: "changed" }],
+            ops: [{ op: "set", path: [key], value: "changed" }],
           },
           by(now, run),
         ),

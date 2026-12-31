@@ -115,7 +115,7 @@ function byHand(note: ReviewNote, now: number): Array<Check> {
 }
 
 /** What a page has to show for a value to be on it: its letters and digits, however it is spaced or quoted. */
-export const showsText = (page: string, value: string) => titleKey(page).includes(titleKey(value));
+export const showsText = (printed: string, value: string) => titleKey(printed).includes(titleKey(value));
 
 function page(note: ReviewNote, synced: Fields): Array<Check> {
   const shows = isFields(synced["shows"]) ? synced["shows"] : {};

@@ -10,7 +10,7 @@ const GAPS = [0, 10, 20, 40, 80];
 
 const NOTE = '.main a[href^="/n/"]';
 
-const Point = S.Struct({ x: S.Number, y: S.Number });
+const Point = S.Struct({ x: S.Finite, y: S.Finite });
 
 /** The middle of the first one that can be seen, once there is one: Home draws its cards again as the record comes in. */
 async function middle(page: Page, selector: string) {

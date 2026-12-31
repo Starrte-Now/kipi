@@ -61,7 +61,6 @@ describe("record", () => {
     await asked.promise;
     expect(slots).toEqual([{ name: "kipi:ada", released: false }]);
     const released = new Promise<void>((resolve) => void (releasedOnce = resolve));
-    // oxlint-disable-next-line unicorn/require-post-message-target-origin
     new BroadcastChannel("kipi:session").postMessage("signed-out");
     await released;
 

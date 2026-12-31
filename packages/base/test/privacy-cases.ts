@@ -52,7 +52,7 @@ const TRANSCRIPT = "documents/transcript-bsc.md";
 
 const score = (id: string, date = "2026-10-03") =>
   `---\nid: ${id}\ntype: TestScore\ntitle: GRE\ntest: gre\noverall: 325\ndate: ${date}\n---\n`;
-const plain = (id: string) => `---\nid: ${id}\ntype: Note\ntitle: Retake plan\n---\nBook a seat.\n`;
+const plainNote = (id: string) => `---\nid: ${id}\ntype: Note\ntitle: Retake plan\n---\nBook a seat.\n`;
 const personAt = (now: number) => ({ actor: "human", now });
 
 let signatures = 100;
@@ -372,7 +372,7 @@ export const privacyCases: Record<string, Case> = {
     serve(sql, hello("laptop", null), person, PERSON);
     for (const [i, [path, raw]] of (
       [
-        ["Facts/Tests/synced.md", plain],
+        ["Facts/Tests/synced.md", plainNote],
         ["notes/synced-gre.md", score],
       ] as const
     ).entries()) {

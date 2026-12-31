@@ -584,10 +584,10 @@ export const toolCases: Record<string, Case> = {
       match(
         refused(sql, agent, "request_info", {
           question: "Which kind?",
-          note: String(created["id"]),
+          note: created["id"],
           field: "kind",
         }),
-        new RegExp(`your proposal ${String(created["proposal"])} would create.*Ask without note and field`),
+        new RegExp(`your proposal ${created["proposal"]} would create.*Ask without note and field`),
       );
       match(
         refused(sql, agent, "request_info", { question: "x", note: "facts/roles/nowhere.md" }),
@@ -701,7 +701,7 @@ export const toolCases: Record<string, Case> = {
       [context(source).values["fallback"], context(source).unverified.includes("fallback")],
       ["none", true],
     );
-    equal(decide(sql, String(proposal), "accept", PERSON_CTX).status, "applied");
+    equal(decide(sql, proposal, "accept", PERSON_CTX).status, "applied");
     same(claim("arrivals", "GTFS feed"), ["match", `${source}#arrivals@2`, true]);
     same(claim("fallback", "timetable"), ["match", `${source}#fallback@2`, false]);
 
@@ -2188,7 +2188,7 @@ export const toolCases: Record<string, Case> = {
     equal(decline(sql, approvalId), true);
     const again = call(sql, writer, "update", { ...change, approval_id: approvalId });
     equal(again["status"], "forbidden");
-    match(String(again["message"]), /turned this down/);
+    match(again["message"], /turned this down/);
     same(sql.all("SELECT id FROM approvals WHERE assertion = ''"), []);
     equal(revOf(sql, n.ielts), 1);
   },

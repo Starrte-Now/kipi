@@ -41,8 +41,8 @@ const ITEM: LockedItem = {
 };
 /** The passkeys the fake session says are the person's (harness.ts). */
 const PHONE = "phone";
-const phone = () => WrappingKey.from(PHONE, new Uint8Array(32).fill(1));
-const laptop = () => WrappingKey.from("laptop", new Uint8Array(32).fill(2));
+const phoneKey = () => WrappingKey.from(PHONE, new Uint8Array(32).fill(1));
+const laptopKey = () => WrappingKey.from("laptop", new Uint8Array(32).fill(2));
 
 const Kept = type({ lockId: "string", details: "string", scan: "boolean" });
 const Wraps = type({
@@ -82,7 +82,7 @@ function box(text: string): Box {
 async function lockIt(user: string, noteId = ulid(), more: object = {}, typed = ITEM) {
   const lock = await Lock.make();
   const { details, scan, lockId } = await lock.seal(noteId, typed);
-  const wrap = await lock.wrapFor(await phone());
+  const wrap = await lock.wrapFor(await phoneKey());
   const item = {
     noteId,
     kind: "passport",
@@ -117,7 +117,7 @@ async function openIt(user: string, noteId: string, by: WrappingKey) {
 it("keeps a passport it can't open, and the passkey that locked it opens it again", async () => {
   const { noteId, res } = await lockIt("nadia");
   expect(await res.json()).toEqual({ noteId });
-  expect(await openIt("nadia", noteId, await phone())).toEqual(ITEM);
+  expect(await openIt("nadia", noteId, await phoneKey())).toEqual(ITEM);
   const notes = await (await send(mf, "nadia", "/api/notes")).text();
   expect(notes).toContain("expires: 2031-05-04");
   expect(await (await send(mf, "nadia", "/api/files")).json(), "it's no upload").toEqual({ files: [] });
@@ -152,10 +152,10 @@ it("lets another of their passkeys open it, and no passkey that isn't theirs", a
       body: JSON.stringify({ ...wrap, box: wrap.box.text }),
     });
   };
-  await expect(openIt("two-devices", noteId, await laptop())).rejects.toThrow("opens nothing here");
+  await expect(openIt("two-devices", noteId, await laptopKey())).rejects.toThrow("opens nothing here");
   expect((await add(await WrappingKey.from("stranger", new Uint8Array(32).fill(3)))).status).toBe(403);
-  expect((await add(await laptop())).status).toBe(200);
-  expect(await openIt("two-devices", noteId, await laptop())).toEqual(ITEM);
+  expect((await add(await laptopKey())).status).toBe(200);
+  expect(await openIt("two-devices", noteId, await laptopKey())).toEqual(ITEM);
 });
 
 it("gives nothing of a lock to an agent, a laptop, another person or another site", async () => {
@@ -261,7 +261,7 @@ it("a backup carries what's locked still locked, and restored elsewhere the same
   expect(await sent.json()).toEqual({ sent: true });
   expect(await (await finish()).json()).toMatchObject({ locked: 1 });
   await (await record(to)).dispatch();
-  expect(await openIt(to, noteId, await phone())).toEqual(ITEM);
+  expect(await openIt(to, noteId, await phoneKey())).toEqual(ITEM);
   await expect(openIt(to, noteId, await WrappingKey.from(PHONE, new Uint8Array(32).fill(9)))).rejects.toThrow(
     "operation",
   );
@@ -275,20 +275,20 @@ it("a scan of the largest size a file can be is locked, backed up and restored",
   const zip = await download(mf, "largest-from");
   const scan = Index.assert(JSON.parse(zip.index.toString())).lock.items[0]?.scan;
   if (!scan) throw new Error("the backup has no scan");
-  const box = new Uint8Array(zip.read(scan.in));
-  expect(box.byteLength).toBeGreaterThan(MAX_UPLOAD_BYTES);
+  const sealed = new Uint8Array(zip.read(scan.in));
+  expect(sealed.byteLength).toBeGreaterThan(MAX_UPLOAD_BYTES);
 
   const to = "largest-to";
   await signed(mf, to, "/api/restore", { digest: digestOf(zip.index), seal: zip.seal });
   const put = (path: string, body: Uint8Array) => send(mf, to, path, { method: "POST", body });
-  const sent = await put(`/api/restore/locked/${scan.digest}`, box);
+  const sent = await put(`/api/restore/locked/${scan.digest}`, sealed);
   expect(await sent.json()).toEqual({ sent: true });
-  const plain = await put(`/api/restore/files/${scan.digest}`, box);
+  const plain = await put(`/api/restore/files/${scan.digest}`, sealed);
   expect(plain.status, "any other file is held to its own limit").toBe(413);
   expect(await (await put("/api/restore/finish", new Uint8Array(zip.index))).json()).toMatchObject({
     locked: 1,
   });
-  const opened = await openIt(to, noteId, await phone());
+  const opened = await openIt(to, noteId, await phoneKey());
   expect(digestOf(opened.scan?.bytes ?? new Uint8Array())).toBe(digestOf(bytes));
 });
 

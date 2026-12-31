@@ -369,14 +369,14 @@ export async function routeCompanies(
       );
     // Their record already listens, so there is nothing to ask for and nothing to take back.
     if (had.state !== "no") return json(had);
-    const of = { id: company.id, name: company.name };
-    const kept = await own.keepProject({ ...said, company: of, line: { ...line, title } }, part, PERSON);
+    const source = { id: company.id, name: company.name };
+    const kept = await own.keepProject({ ...said, company: source, line: { ...line, title } }, part, PERSON);
     if ("status" in kept) return written(kept) ?? json({ state: "waiting" });
     // It may have changed since it was read, and been told while their record didn't listen yet.
     const latest = await record.project(noteId, caller);
     const seen = latest && !("status" in latest) ? latest : undefined;
     if (seen?.rev === said.rev) return json(kept);
-    if (seen) await own.hearProject({ ...seen, company: of });
+    if (seen) await own.hearProject({ ...seen, company: source });
     const left = seen
       ? await own.keeping(company.id, noteId, PERSON)
       : await own.unkeep(company.id, noteId, PERSON);

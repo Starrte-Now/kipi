@@ -313,11 +313,11 @@ export function arrival(noteId: string): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);
-      stop();
+      unsubscribe();
       resolve();
     };
     const timer = setTimeout(done, ARRIVES_MS);
-    const stop = here.subscribe(() => here.state.remote.has(noteId) && done());
+    const unsubscribe = here.subscribe(() => here.state.remote.has(noteId) && done());
   });
 }
 
@@ -490,11 +490,11 @@ export async function start() {
   subscribeOnline(() => {
     if (stopped) return;
     if (isOnline()) return connect();
-    const closing = socket;
+    const dropped = socket;
     socket = undefined;
     client?.disconnect();
     setStatus("offline");
-    closing?.close();
+    dropped?.close();
   });
   addEventListener("visibilitychange", () => document.visibilityState === "visible" && connect());
   await refresh();
@@ -531,9 +531,9 @@ function readOf(sync: SyncClient): Read {
   if (known) return known;
   const read: Read = { fields: new Map(), ids: undefined };
   reads.set(sync, read);
-  sync.subscribe((changed) => {
+  sync.subscribe((ids) => {
     read.ids = undefined;
-    for (const id of changed) if (!sync.state.remote.has(id)) read.fields.delete(id);
+    for (const id of ids) if (!sync.state.remote.has(id)) read.fields.delete(id);
   });
   return read;
 }

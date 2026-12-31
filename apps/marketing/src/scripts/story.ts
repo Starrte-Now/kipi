@@ -172,15 +172,15 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     const el = one(`[data-out=${name}]`, stage);
     return { name, el, slot: one(".slot", el), fly: one(`[data-fly=${name}]`, stage) };
   });
-  const asks = ASKS.map((ask, i) => {
+  const asks = ASKS.map((query, i) => {
     const el = one(`[data-ask="${i}"]`, stage);
-    const sheet = one(`[data-paper=${ask.sheet}]`, stage);
+    const sheet = one(`[data-paper=${query.sheet}]`, stage);
     return {
-      scale: ask.scale,
+      scale: query.scale,
       el,
       sheet,
-      hole: HOLES[PAPERS.findIndex(({ name }) => name === ask.group)] ?? AMBER,
-      ink: one(`[data-line=${ask.line}] u`, sheet),
+      hole: HOLES[PAPERS.findIndex(({ name }) => name === query.group)] ?? AMBER,
+      ink: one(`[data-line=${query.line}] u`, sheet),
       words: [...el.querySelectorAll<HTMLElement>("h3 i")],
       answer: one(".answer", el),
     };
@@ -324,7 +324,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
 
   // --- The papers
   /** A paper on its way between a hole in the disc and its own place: `out` from 0 to 1, `colour` what the hole is filled with. */
-  function unfold(el: HTMLElement, hole: Disc, to: Pose, out: number, colour: string) {
+  function unfold(el: HTMLElement, hole: Disc, to: Pose, out: number, fill: string) {
     const e = easeInOut(out);
     const full = easeInOut(progress(out, 0.22, 1));
     const [w, h] = [el.offsetWidth, el.offsetHeight];
@@ -347,7 +347,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       out < 1
         ? `inset(${((h - side) / 2) * (1 - full)}px ${((w - side) / 2) * (1 - full)}px round ${lerp(side / 2, 2, full)}px)`
         : "";
-    el.style.setProperty("--cover", colour);
+    el.style.setProperty("--cover", fill);
     el.style.setProperty("--dim", (1 - progress(out, 0.3, 0.78)).toFixed(3));
   }
   function pile(at: number, lift: number, risen = 0) {
@@ -382,26 +382,26 @@ export function startStory(still: boolean, onFrame: () => void): Story {
 
   function question(at: number) {
     const disc = discAt(at);
-    for (const [i, ask] of asks.entries()) {
+    for (const [i, query] of asks.entries()) {
       const u = (at - ASK_FROM) / ASK - i;
       const on = u > 0 && u < 1;
-      ask.el.style.visibility = on ? "visible" : "hidden";
+      query.el.style.visibility = on ? "visible" : "hidden";
       if (!on) continue;
       const leave = progress(u, 0.87, 0.97);
-      ask.el.style.opacity = String(1 - leave);
-      ask.el.style.transform = `translate3d(0,${-34 * easeInOut(leave)}px,0)`;
-      for (const [j, word] of ask.words.entries()) {
+      query.el.style.opacity = String(1 - leave);
+      query.el.style.transform = `translate3d(0,${-34 * easeInOut(leave)}px,0)`;
+      for (const [j, word] of query.words.entries()) {
         const t = easeOut(progress(u, 0.02 + j * 0.022, 0.19 + j * 0.022));
         word.style.opacity = String(Math.min(1, t * 1.6));
         word.style.transform = `translate3d(0,${(1 - t) * 0.72}em,0) rotate(${(1 - t) * 7}deg)`;
       }
       const spoken = easeOut(progress(u, 0.5, 0.64));
-      ask.answer.style.opacity = String(spoken);
-      ask.answer.style.transform = `translate3d(0,${(1 - spoken) * 24}px,0)`;
+      query.answer.style.opacity = String(spoken);
+      query.answer.style.transform = `translate3d(0,${(1 - spoken) * 24}px,0)`;
 
       // The hole opens into the paper it stands for, and closes back into it.
       const out = progress(u, 0.16, 0.4) * (1 - progress(u, 0.84, 0.985));
-      const el = ask.sheet;
+      const el = query.sheet;
       el.style.visibility = out > 0 ? "" : "hidden";
       if (out <= 0) continue;
       const goal = {
@@ -412,16 +412,16 @@ export function startStory(still: boolean, onFrame: () => void): Story {
       const place = {
         x: goal.x - width / 2,
         y: goal.y - height * 0.44 - progress(u, 0.4, 0.84) * height * 0.012,
-        scale: ask.scale * goal.scale,
+        scale: query.scale * goal.scale,
         rx: 0,
         ry: 0,
         rz: 0,
         dim: 0,
       };
-      unfold(el, holeIn(disc, ask.hole), place, out, "var(--amber)");
+      unfold(el, holeIn(disc, query.hole), place, out, "var(--amber)");
       const swept = easeInOut(progress(u, 0.43, 0.56));
       const let_go = easeInOut(progress(u, 0.73, 0.82));
-      ask.ink.style.clipPath = `inset(0 ${(1 - swept) * 100}% 0 ${let_go * 100}% round .9em)`;
+      query.ink.style.clipPath = `inset(0 ${(1 - swept) * 100}% 0 ${let_go * 100}% round .9em)`;
     }
   }
 
@@ -715,7 +715,7 @@ export function startStory(still: boolean, onFrame: () => void): Story {
     paper = Math.min(height * 0.4, page * (wide ? 0.25 : 0.74));
     root.style.setProperty("--pw", `${paper}px`);
     machine = wide ? paper : Math.min(paper, height * 0.342);
-    for (const el of [...papers.map(({ el }) => el), ...extras]) el.style.fontSize = `${paper / 42}px`;
+    for (const sheet of [...papers.map(({ el }) => el), ...extras]) sheet.style.fontSize = `${paper / 42}px`;
     for (const { el } of outs) el.style.fontSize = `${machine / 42}px`;
     cloud.size(width, height);
     end.size(width, height);

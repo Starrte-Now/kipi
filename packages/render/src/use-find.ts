@@ -111,10 +111,10 @@ export function useFind({
   const forms = (mark ?? []).join("\n");
   const [places, setPlaces] = useState<ReadonlyArray<Place>>([]);
   const [marked, setMarked] = useState<Place>();
-  const found = useEffectEvent((places: ReadonlyArray<Pick<Place, "page">>) => {
+  const found = useEffectEvent((hits: ReadonlyArray<Pick<Place, "page">>) => {
     const from = find?.page;
-    const first = from === undefined ? 0 : places.findIndex(({ page }) => page + 1 >= from);
-    find?.onFound(places.length, Math.max(0, first));
+    const first = from === undefined ? 0 : hits.findIndex(({ page }) => page + 1 >= from);
+    find?.onFound(hits.length, Math.max(0, first));
   });
 
   useEffect(() => {
@@ -125,7 +125,8 @@ export function useFind({
         void (async () => {
           const all: Array<Place> = [];
           let length = 0;
-          for (let page = 0; query !== "" && page < paged.pages && all.length < PLACES_MAX; page++) {
+          const pages = query === "" ? 0 : paged.pages;
+          for (let page = 0; page < pages && all.length < PLACES_MAX; page++) {
             const folded = await pageOf(paged, page);
             if (over.signal.aborted) return;
             length += folded.text.length;

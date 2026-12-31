@@ -567,7 +567,7 @@ const shown = (id: string, path: string, baseRev: number, held: Shown): Proposed
 const BODY_CHARS = 500;
 const CHANGES_SHOWN = 10;
 
-const cut = (text: string | undefined) =>
+const shortened = (text: string | undefined) =>
   text === undefined || text.length <= BODY_CHARS ? text : `${text.slice(0, BODY_CHARS)}…`;
 
 function listed(data: FilterMap, all: ReadonlyArray<ProposedChange> | undefined): FilterMap {
@@ -578,8 +578,8 @@ function listed(data: FilterMap, all: ReadonlyArray<ProposedChange> | undefined)
     return {
       ...change,
       body: {
-        ...(body.before !== undefined && { before: cut(body.before) }),
-        ...(body.after !== undefined && { after: cut(body.after) }),
+        ...(body.before !== undefined && { before: shortened(body.before) }),
+        ...(body.after !== undefined && { after: shortened(body.after) }),
         truncated: true as const,
       },
     };
@@ -2072,8 +2072,8 @@ Filters require dry_run's confirm at unchanged revs. Over 20 notes or 5 deletes 
         `This matches ${matched.length} notes; one update changes at most ${BULK_LIMIT}. Narrow the filter.`,
       );
     const built = matched.flatMap(({ note }) => (note ? [{ note, built: mutationOf(note, note.rev) }] : []));
-    const broken = built.find((b) => "error" in b.built);
-    if (broken && "error" in broken.built) return fail(`${broken.note.path}: ${broken.built.error}`);
+    const refused = built.find((b) => "error" in b.built);
+    if (refused && "error" in refused.built) return fail(`${refused.note.path}: ${refused.built.error}`);
     const mutations = built.flatMap((b) => ("mutation" in b.built ? [b.built.mutation] : []));
     const changes = built
       .flatMap((b) => ("mutation" in b.built ? [changeOf(b.note, b.built.raw)] : []))
@@ -3465,7 +3465,7 @@ function proseClaim(note: NoteRow, claim: typeof Claim.infer, offline: boolean) 
     verified: bodyVerified(fieldsOf(note)),
     said: [
       claim.value,
-      ...dated.map(({ iso }) => iso),
+      ...dated.map((date) => date.iso),
       ...numbersIn(datesIn(value).rest).map((n) => n.value),
     ],
   };

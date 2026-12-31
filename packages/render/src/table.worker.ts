@@ -4,7 +4,6 @@ import type { TableRequest, TableResult } from "./table-protocol.ts";
 
 let rows: Array<Array<string>> = [];
 
-// oxlint-disable-next-line unicorn/require-post-message-target-origin
 const reply = (result: TableResult) => self.postMessage(result);
 
 self.addEventListener("message", (event: MessageEvent<TableRequest>) => {

@@ -4,7 +4,7 @@ import type { Agent } from "./agent.ts";
 import type { Scenario } from "./scenario.ts";
 
 const GRE = "GRE for 16 January, 9:00";
-const Rows = S.Struct({ rows: S.Array(S.Struct({ id: S.String, rev: S.Number })) });
+const Rows = S.Struct({ rows: S.Array(S.Struct({ id: S.String, rev: S.Finite })) });
 const Made = S.Struct({ id: S.String });
 
 async function did(agent: Agent, tool: string, args: S.JsonObject) {

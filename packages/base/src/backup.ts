@@ -591,8 +591,8 @@ export const sentFiles = (sql: Sql, keyOf: (sha256: string) => string): Sent =>
     sql
       .all<{ key: string; value: string }>("SELECT key, value FROM meta WHERE key LIKE ?", `${SENT}%`)
       .map(({ key, value }) => {
-        const [sha256 = "", digest = "", bytes] = value.split(" ");
-        return [key.slice(SENT.length), { sha256, digest, bytes: Number(bytes), r2Key: keyOf(sha256) }];
+        const [sha = "", digest = "", bytes] = value.split(" ");
+        return [key.slice(SENT.length), { sha256: sha, digest, bytes: Number(bytes), r2Key: keyOf(sha) }];
       }),
   );
 

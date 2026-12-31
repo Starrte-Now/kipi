@@ -22,7 +22,7 @@ console.error = () => {};
 const wrong: Array<string> = [];
 let kills = 0;
 /** Every scenario goes a step further together, so a slow machine (Windows in CI) gets less far into each. */
-const enough = Date.now() + 60_000;
+const enough = all ? Infinity : Date.now() + 60_000;
 const folders = new Set<string>();
 /** Windows won't remove a folder with an open file in it, and a daemon that was "killed" may close its own late. */
 const clear = (path: string) => {
@@ -34,7 +34,7 @@ const clear = (path: string) => {
 /** Step by step through every scenario, a few at a time where starting a daemon is slow. */
 const queue = runs.map((run) => ({ run, step: 1 }));
 async function work(): Promise<void> {
-  for (let next = queue.shift(); next && (all || Date.now() < enough); next = queue.shift()) {
+  for (let next = queue.shift(); next && Date.now() < enough; next = queue.shift()) {
     const { run, step } = next;
     const made: Array<string> = [];
     const folder = () => {

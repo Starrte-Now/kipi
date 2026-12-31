@@ -221,9 +221,9 @@ function FieldInput({
         disabled={disabled}
         options={[
           ...(spec.required ? [] : [{ value: "", label: "None" }]),
-          ...(text !== "" && !spec.values.includes(text) ? [text] : []).map((kept) => ({
-            value: kept,
-            label: choiceLabel(kept),
+          ...(text !== "" && !spec.values.includes(text) ? [text] : []).map((unlisted) => ({
+            value: unlisted,
+            label: choiceLabel(unlisted),
           })),
           ...spec.values.map((value) => ({ value, label: choiceLabel(value) })),
         ]}

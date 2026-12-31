@@ -24,7 +24,7 @@ const Page = () => (
 const waves = (container: Element) =>
   container.getAnimations({ subtree: true }).map((animation) => {
     const { delay = 0, duration = 0 } = animation.effect?.getComputedTiming() ?? {};
-    return [Number(delay), Number(duration)];
+    return [delay, Number(duration)];
   });
 
 it("brings a page in as one wave, title first, all of it within a third of a second", async () => {

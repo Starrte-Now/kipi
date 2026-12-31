@@ -20,7 +20,7 @@ const PAPERS: Readonly<Record<string, string>> = {
   [UNNAMED]: "Northvale Language Centre\nLease for room 14, from 1 September 2026\n",
 };
 
-const Rows = S.Struct({ rows: S.Array(S.Struct({ id: S.String, rev: S.Number, path: S.String })) });
+const Rows = S.Struct({ rows: S.Array(S.Struct({ id: S.String, rev: S.Finite, path: S.String })) });
 const Files = S.Struct({ files: S.Array(S.Struct({ mime: S.String, path: S.String })) });
 const Got = S.Struct({ notes: S.Array(S.Struct({ file: S.optionalKey(S.Unknown) })) });
 

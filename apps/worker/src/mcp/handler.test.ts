@@ -378,8 +378,8 @@ const skills = async (method: string, params: object = {}, name?: string) => {
 };
 
 it("gives Kipi's skill to a client that takes skills, with the bytes its listing promises", async () => {
-  const found = await skills("server/discover");
-  expect(found.capabilities?.extensions).toHaveProperty(["io.modelcontextprotocol/skills"]);
+  const discovered = await skills("server/discover");
+  expect(discovered.capabilities?.extensions).toHaveProperty(["io.modelcontextprotocol/skills"]);
   const [entry] = (await skills("skills/list")).skills ?? [];
   expect(entry).toMatchObject({ uri: SKILL_URI, frontmatter: { name: "kipi" } });
   const [file] = (await skills("resources/read", { uri: SKILL_URI }, SKILL_URI)).contents ?? [];

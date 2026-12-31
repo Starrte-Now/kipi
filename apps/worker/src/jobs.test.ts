@@ -294,7 +294,7 @@ it.each([
   ["files two at a time, so no more than two files' bytes are held at once", ["file"], 2],
   ["calls to other sites two at a time", ["doi", "drift", "link"], 2],
   ["jobs sent without a kind two at a time", [undefined], 2],
-] as const)("runs a batch's %s", async (_, kinds, atOnce) => {
+] as const)("runs a batch's %s", async (_name, kinds, atOnce) => {
   let running = 0;
   let most = 0;
   const record = {

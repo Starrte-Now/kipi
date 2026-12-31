@@ -868,8 +868,8 @@ function spellings(
   }
   const spellingsOf = new Map<string, Array<SpellingUse>>();
   for (const use of uses) {
-    const same = spellingsOf.get(use.value);
-    if (same) same.push(use);
+    const known = spellingsOf.get(use.value);
+    if (known) known.push(use);
     else spellingsOf.set(use.value, [use]);
   }
   const names = [...spellingsOf.keys()].map(nameOf);

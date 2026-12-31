@@ -237,8 +237,8 @@ export function Review({
   const noteId = order?.[at];
   const item = noteId === undefined ? undefined : items.get(noteId);
 
-  const save = (id: string, edit: (raw: string) => string, from: Base, other?: string) =>
-    saveChecked(id, edit, from, (order ?? []).slice(at, at + SESSION_ITEMS), other);
+  const save = (id: string, edit: (raw: string) => string, base: Base, other?: string) =>
+    saveChecked(id, edit, base, (order ?? []).slice(at, at + SESSION_ITEMS), other);
 
   function undone(last: Step, rest: ReadonlyArray<Step>) {
     setSteps(rest);
@@ -253,9 +253,9 @@ export function Review({
       const last = steps.at(-1);
       if (!last) return;
       if (last.edit) {
-        const { noteId: id, before, after } = last.edit;
+        const { noteId: id, before: previous, after } = last.edit;
         setBusy(true);
-        const saved = await save(id, () => before, after, last.edit.other);
+        const saved = await save(id, () => previous, after, last.edit.other);
         setBusy(false);
         if (saved && "error" in saved) return setMessage(saved.error);
         if (saved) toast.success("Undone");
@@ -265,7 +265,7 @@ export function Review({
             steps
               .slice(0, -1)
               .map((step) =>
-                step.edit?.noteId === id && step.edit.after.raw === before
+                step.edit?.noteId === id && step.edit.after.raw === previous
                   ? { ...step, edit: { ...step.edit, after: saved } }
                   : step,
               ),

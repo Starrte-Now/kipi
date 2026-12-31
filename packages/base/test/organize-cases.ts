@@ -42,7 +42,7 @@ function kept(sql: Sql, path: string, raw: string) {
   ok(result.status === "applied", JSON.stringify(result));
 }
 /** Runs `check` on the record and takes back what it wrote, so a property's later runs don't carry the earlier ones. */
-function undone(sql: Sql, check: () => void) {
+function rolledBack(sql: Sql, check: () => void) {
   const undo = new Error("undo");
   try {
     sql.transaction(() => {
@@ -616,7 +616,7 @@ export const organizeCases: Record<string, Case> = {
         fc.array(note, { maxLength: 6 }),
         fc.uniqueArray(anyType, { minLength: 1, maxLength: 3, selector: (type) => type.name }),
         (notes, types) =>
-          undone(sql, () => {
+          rolledBack(sql, () => {
             for (const { type, extra, broken } of notes) {
               const id = `01M6PR0P${String(++n).padStart(18, "0")}`;
               const whole =

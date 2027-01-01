@@ -322,7 +322,7 @@ export function FileView({
         mark={mark}
         asked={asked}
         // A company's record gives its agents text as a person's does, but this page can't ask for it yet.
-        text={
+        renderText={
           DRAWN.has(file.mime) && company === undefined
             ? (look) => <FileText file={file} look={look} />
             : undefined

@@ -480,13 +480,13 @@ export function fileCases(folder: (prefix: string) => string): Record<string, ()
       const again = await v.again();
       await again.until(() => textsOf(again).length === 1, "its text again");
       if (process.platform !== "win32") {
-        const full = join(v.root, pathOf(v.record, letter.id));
-        writeFileSync(full, "x".repeat(LETTER.length));
-        utimesSync(full, 1, 1);
-        chmodSync(full, 0);
+        const path = join(v.root, pathOf(v.record, letter.id));
+        writeFileSync(path, "x".repeat(LETTER.length));
+        utimesSync(path, 1, 1);
+        chmodSync(path, 0);
         await again.quiet();
         same(textsOf(again), []);
-        chmodSync(full, 0o600);
+        chmodSync(path, 0o600);
       }
       again.daemon.stop();
     },
@@ -642,24 +642,24 @@ export function fileCases(folder: (prefix: string) => string): Record<string, ()
     },
 
     async "files: a document replaced, emptied or out of the way while nothing runs is never quoted, and breaks no other answer"() {
-      const ways: Record<string, (full: string) => void> = {
-        "as long as it was": (full) => {
-          writeFileSync(full, "x".repeat(LETTER.length));
-          utimesSync(full, 1, 1);
+      const ways: Record<string, (path: string) => void> = {
+        "as long as it was": (path) => {
+          writeFileSync(path, "x".repeat(LETTER.length));
+          utimesSync(path, 1, 1);
         },
-        empty: (full) => writeFileSync(full, ""),
-        "its folder a link out of here": (full) => {
+        empty: (path) => writeFileSync(path, ""),
+        "its folder a link out of here": (path) => {
           const away = join(folder("kipi-away-"), "files");
-          renameSync(dirname(full), away);
-          symlinkSync(away, dirname(full), "junction");
+          renameSync(dirname(path), away);
+          symlinkSync(away, dirname(path), "junction");
         },
-        "a link to nothing": (full) => {
-          rmSync(full);
-          symlinkSync("nowhere", full);
+        "a link to nothing": (path) => {
+          rmSync(path);
+          symlinkSync("nowhere", path);
         },
-        "its folder a file": (full) => {
-          rmSync(dirname(full), { recursive: true });
-          writeFileSync(dirname(full), "a file now");
+        "its folder a file": (path) => {
+          rmSync(dirname(path), { recursive: true });
+          writeFileSync(dirname(path), "a file now");
         },
       };
       for (const [way, change] of Object.entries(ways)) {

@@ -273,10 +273,10 @@ export default {
       name: "a removed passkey stops opening it, and she's told before the last one goes",
       run: async (page) => {
         await page.goto(new URL("/account", page.url()).href);
-        const said: Array<string> = [];
+        const told: Array<string> = [];
         const answers = [true, true, false];
         page.on("dialog", (dialog) => {
-          said.push(dialog.message());
+          told.push(dialog.message());
           void (answers.shift() ? dialog.accept() : dialog.dismiss());
         });
         const list = page.getByRole("button", { name: /^Passkeys/ });
@@ -291,8 +291,8 @@ export default {
         await page.getByRole("button", { name: "Remove" }).first().click();
         if ((await refused).status() !== 409) throw new Error("the last passkey went without a word");
         await list.filter({ hasText: "1 passkey" }).waitFor();
-        if (said.length !== 3 || !said[2]?.includes("only passkey that opens your lock"))
-          throw new Error(`she was told: ${said.join(" | ")}`);
+        if (told.length !== 3 || !told[2]?.includes("only passkey that opens your lock"))
+          throw new Error(`she was told: ${told.join(" | ")}`);
       },
     },
     {

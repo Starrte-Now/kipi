@@ -195,8 +195,8 @@ export function addNote(sql: Sql, type: string, title: string, fields: Fields, c
   );
 }
 
-const memberOf = (sql: Sql, seatId: string): NoteRow | undefined =>
-  listNotes(sql, { type: "TeamMember" }).find((note) => accountOf(note) === seatId);
+const memberOf = (sql: Sql, seat: string): NoteRow | undefined =>
+  listNotes(sql, { type: "TeamMember" }).find((note) => accountOf(note) === seat);
 
 /** What someone may take along of a project here: what it is called and what it is for. */
 export interface ProjectLine {
@@ -267,10 +267,10 @@ export function projectLine(sql: Sql, note: NoteRow): ProjectLine | null {
 export function partIn(
   sql: Sql,
   note: NoteRow,
-  seatId: string,
+  seat: string,
   reader: Connection | undefined,
 ): string | undefined {
-  const me = memberOf(sql, seatId);
+  const me = memberOf(sql, seat);
   if (!me || !canSee(reader, me)) return undefined;
   return relationTarget(sql, note, fieldsOf(note)["lead"])?.id === me.id
     ? "Lead"
@@ -306,8 +306,8 @@ const EMAIL_RULES = [
 ];
 
 /** Which address a company's form takes: the member's own, and the company's by what each is for. */
-export function emailsFor(facts: ReadonlyArray<NoteRow>, seatId: string | undefined) {
-  const you = facts.find((note) => note.type === "TeamMember" && accountOf(note) === seatId);
+export function emailsFor(facts: ReadonlyArray<NoteRow>, seat: string | undefined) {
+  const you = facts.find((note) => note.type === "TeamMember" && accountOf(note) === seat);
   return {
     you: you ? { name: you.title, email: emailIn(you) ?? null } : null,
     company: facts.flatMap((note) => {
@@ -320,12 +320,12 @@ export function emailsFor(facts: ReadonlyArray<NoteRow>, seatId: string | undefi
 }
 
 /** What every company form needs whatever it asks: the profile, the addresses, and who is filling it. */
-export const firstForForms = (facts: ReadonlyArray<NoteRow>, seatId: string | undefined): Array<string> =>
+export const firstForForms = (facts: ReadonlyArray<NoteRow>, seat: string | undefined): Array<string> =>
   facts
     .filter(
       (note) =>
         note.path === PROFILE_PATH ||
         note.type === "Contact" ||
-        (note.type === "TeamMember" && accountOf(note) === seatId),
+        (note.type === "TeamMember" && accountOf(note) === seat),
     )
     .map((note) => note.id);

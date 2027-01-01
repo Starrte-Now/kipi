@@ -392,8 +392,8 @@ describe("companies", () => {
     await bring(priya, company, lena, "viewer", "Lena Ortiz");
     await bring(priya, company, nadia, "editor", "Nadia Karim");
     const at = `/api/companies/${company}`;
-    const add = async (type: string, title: string, fields: object) =>
-      String((await priya.call(`${at}/notes`, { type, title, fields })).body["id"]);
+    const add = async (kind: string, title: string, fields: object) =>
+      String((await priya.call(`${at}/notes`, { type: kind, title, fields })).body["id"]);
     const gripper = await add("Project", "Gripper v2", { status: "active", summary: "Pick soft fruit" });
     const secret = await add("Project", "Stealth arm", { status: "active" });
     const current = async (id: string) =>

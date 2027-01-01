@@ -278,7 +278,7 @@ function Results({ close: shut, onKeys }: { readonly close: () => void; readonly
   // Read once per opening: the palette is short-lived, and parsing every note on each key press is wasted work.
   const notes = useMemo(() => {
     const read = new Map(parsedNotes(client).map((note) => [note.id, note]));
-    const old = new Set(
+    const replaced = new Set(
       overviewOf(client, manifest, now).items.flatMap(({ noteId, superseded }) =>
         superseded ? [noteId] : [],
       ),
@@ -293,12 +293,12 @@ function Results({ close: shut, onKeys }: { readonly close: () => void; readonly
         ...summary,
         title: nameOf(summary.title, file),
         name,
-        old: old.has(note.id),
+        old: replaced.has(note.id),
         value: known && (glance(headline(known, manifest)).value ?? scoreOf(known.data)),
       };
     });
     // A form wants the number that counts, so that one is first, and one that was replaced is last.
-    const rank = ({ old, value }: (typeof found)[number]) => (old ? 2 : value === undefined ? 1 : 0);
+    const rank = ({ old, value: score }: (typeof found)[number]) => (old ? 2 : score === undefined ? 1 : 0);
     return found.toSorted((a, b) => rank(a) - rank(b));
   }, [client, files, manifest, now]);
   const found = (row: string) => matches(row, typed) === 1;
@@ -597,19 +597,19 @@ function Results({ close: shut, onKeys }: { readonly close: () => void; readonly
         {showPages && (
           <CommandGroup>
             <CommandGroupLabel>Pages</CommandGroupLabel>
-            {PAGES.map((page, index) => (
+            {PAGES.map((place, index) => (
               <Row
-                key={page.to}
-                value={page.label}
+                key={place.to}
+                value={place.label}
                 index={notes.length + index}
                 glides={glides}
-                selected={value === page.label}
+                selected={value === place.label}
                 onSelect={() => {
                   close();
-                  void navigate({ to: page.to });
+                  void navigate({ to: place.to });
                 }}
               >
-                <span>{page.label}</span>
+                <span>{place.label}</span>
               </Row>
             ))}
             <Row

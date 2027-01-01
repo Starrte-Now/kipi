@@ -37,7 +37,7 @@ export default defineConfig({
     ignorePatterns: [...cloudflare.ignorePatterns, ...IGNORED],
     plugins: ["eslint", "oxc", "typescript", "unicorn"],
     jsPlugins: ["./oxlint-plugin-kipi/index.ts"],
-    categories: { correctness: "error", suspicious: "warn" },
+    categories: { correctness: "error", suspicious: "error" },
     rules: {
       "kipi/no-cross-app-import": "error",
       "kipi/no-em-dash-copy": "error",
@@ -59,6 +59,14 @@ export default defineConfig({
       // Effect's and Alchemy's modules are namespaces by design: `import * as Effect from "effect/Effect"`.
       "import/no-namespace": ["error", { ignore: ["effect/*", "alchemy", "alchemy/*", "@alchemy.run/*"] }],
       "no-promise-executor-return": ["error", { allowVoid: true }],
+      // MCP and Clerk chose these names. `await using _screen` is closed at the end of its block and never read.
+      "no-underscore-dangle": [
+        "error",
+        {
+          allow: ["_meta", "__internal_isWebAuthnAutofillSupported"],
+          allowInUsingDeclarations: true,
+        },
+      ],
       "typescript/no-misused-spread": ["error", { allow: ["string"] }],
       "vitest/expect-expect": [
         "error",
@@ -72,6 +80,8 @@ export default defineConfig({
       "eslint/max-depth": "error",
       // React 19's automatic JSX runtime needs no React in scope.
       "react/react-in-jsx-scope": "off",
+      // It also flags BroadcastChannel, which takes no target. A window's target is its own origin when left out.
+      "unicorn/require-post-message-target-origin": "off",
       "jsx-a11y/prefer-tag-over-role": "off",
       "import/no-named-as-default-member": "off",
       "import/no-unassigned-import": "off",

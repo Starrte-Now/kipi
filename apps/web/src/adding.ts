@@ -63,7 +63,7 @@ export function adder({
   has,
   online,
   who = () => "whoever is here",
-  later = (run) => void setTimeout(run, AGAIN_MS),
+  later = (start) => void setTimeout(start, AGAIN_MS),
 }: {
   readonly send: (
     file: File,

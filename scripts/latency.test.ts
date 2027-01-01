@@ -231,7 +231,7 @@ it("stops the clock when the answer is in, before reading what it says", async (
   expect(at).toBe(100);
 });
 
-const searches = (said: object) => () => reads(said).send();
+const searches = (answer: object) => () => reads(answer).send();
 const offline = () => Promise.reject(new Error("offline"));
 
 /** Waits for the index on a clock that only its own waits move. */

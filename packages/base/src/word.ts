@@ -179,18 +179,15 @@ function parse(xml: string, reads: Reads): void {
 }
 
 function rootOf(xml: string): SaxesTagNS | undefined {
-  let root: SaxesTagNS | undefined;
+  const tags: Array<SaxesTagNS> = [];
   const parser = new SaxesParser({ xmlns: true });
-  parser.on("opentag", (tag) => {
-    root ??= tag;
-  });
+  parser.on("opentag", (tag) => void tags.push(tag));
   try {
-    for (let at = 0; root === undefined && at < xml.length; at += 4096)
-      parser.write(xml.slice(at, at + 4096));
+    for (let at = 0; tags.length === 0 && at < xml.length; at += 4096) parser.write(xml.slice(at, at + 4096));
   } catch {
     // Broken further on than its root: reading the whole part says so.
   }
-  return root;
+  return tags[0];
 }
 
 /**

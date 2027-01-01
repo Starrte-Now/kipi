@@ -989,8 +989,8 @@ export class Base extends DurableObject<Env> {
       const object = await this.env.BLOBS.get(this.#blobKey(id));
       return object ? unseal(key, new Uint8Array(await object.arrayBuffer()), `file:${id}`) : undefined;
     };
-    const openBox = async (digest: string) => {
-      const object = await this.env.BLOBS.get(this.#blobKey(scanName(digest)));
+    const openBox = async (scan: string) => {
+      const object = await this.env.BLOBS.get(this.#blobKey(scanName(scan)));
       return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
     };
     const { readable, writable } = new IdentityTransformStream();

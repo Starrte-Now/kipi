@@ -266,7 +266,7 @@ export function consentPage(): Response {
     heading: "Connect an AI <span>to your record.</span>",
     head: `<meta name="referrer" content="strict-origin-when-cross-origin">`,
     styles: AS_STYLES,
-    body: `<div id="as" hidden></div><h2>A new agent</h2><ul class="can">${CAN.map(([icon, text]) => `<li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${icon}</svg><span>${text}</span></li>`).join("")}</ul>
+    body: `<div id="as" hidden></div><h2>A new agent</h2><ul class="can">${CAN.map(([drawing, text]) => `<li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">${drawing}</svg><span>${text}</span></li>`).join("")}</ul>
 <div id="consent"></div><p class="note">An agent you connected before keeps what you allowed it. You can disconnect one on your account page, and it stays out until you allow it again there, when it starts over as a new agent.</p><p class="note" id="no-clerk" hidden>A dev session can't connect an agent through sign-in. Use <code>vp run dev:token</code>.</p>`,
     script: `run(async () => {
   await kipiAuth.ready;

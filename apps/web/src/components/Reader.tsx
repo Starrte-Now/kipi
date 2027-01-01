@@ -42,7 +42,7 @@ export function Reader({
   file,
   mark,
   asked,
-  text,
+  renderText,
   children,
 }: {
   readonly file: FileItem;
@@ -50,7 +50,7 @@ export function Reader({
   /** What someone searched all their files for before they opened this one, and the page it was on. */
   readonly asked: Asked | undefined;
   /** The file as text, where that's another way to see it. */
-  readonly text: ((look: Look) => ReactNode) | undefined;
+  readonly renderText: ((look: Look) => ReactNode) | undefined;
   readonly children: (look: Look) => ReactNode;
 }) {
   const [query, setQuery] = useState(asked?.text ?? "");
@@ -120,7 +120,7 @@ export function Reader({
   return (
     <div className="file-view" data-reader ref={box}>
       <div className="reader-bar">
-        {text && (
+        {renderText && (
           <div ref={switcher} className="reader-as" role="group" aria-label="See it as">
             <button type="button" aria-pressed={!reading} onClick={() => show(false)}>
               Page
@@ -190,7 +190,7 @@ export function Reader({
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- what scrolls has to be reachable by keyboard. */}
       <div className="reader-pages" ref={pages} role="region" aria-label={fileLabel(file)} tabIndex={0}>
         <div key={reading ? "text" : "page"} className="reader-shown">
-          {reading && text ? text(look) : children(look)}
+          {reading && renderText ? renderText(look) : children(look)}
         </div>
       </div>
     </div>

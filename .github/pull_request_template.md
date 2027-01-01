@@ -16,7 +16,8 @@ Closes #
 ## Proof
 
 <!-- The focused tests, eval cases or manual checks you ran, with their output. Say what you could not check.
-UI: before and after screenshots, plus a short recording when motion matters. Upload them here; never commit them. -->
+UI: before and after screenshots, plus a short recording when motion matters. Upload them here; never commit them.
+If a component changed and nothing looks different, say so: "Nothing looks different." -->
 
 - [ ] A bug fix starts with a test that fails on `main`; new behaviour has a test or eval case
 - [ ] No real personal data in code, fixtures, screenshots or this description
